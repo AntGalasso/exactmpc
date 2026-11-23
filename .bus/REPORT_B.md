@@ -1,10 +1,10 @@
-# Report B — Ciclo 23: Makefile
+# Report B — Ciclo 24: Makefile .venv
 
 ## Implementazione
-- Makefile: test con PYTHONPATH=src; target smoke.
+- Makefile usa .venv/bin/python (PYTHON ?=).
 
 ## Verifica
-- make test passa; make smoke exit 0.
+- make test exit 0; make smoke exit 0.
 
 ## Commit
-- cf3f288. Push non riuscito (credenziali).
+- 53d2381. Push non riuscito (credenziali).

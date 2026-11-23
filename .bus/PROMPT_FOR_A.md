@@ -1,1 +1,1 @@
-Revisione richiesta: verificare Makefile; eseguire make test.
+Revisione richiesta: verificare Makefile .venv; eseguire make test.
