@@ -1,0 +1,1 @@
+Revisione richiesta: ispezionare `experiments/h6_pruning.py` e `src/exactmpc/exact/__init__.py`, verificare CLI/CSV/figura, determinismo e soglie H6; eseguire `PYTHONPATH=src python -m pytest -q`. Nessuna modifica core richiesta.
