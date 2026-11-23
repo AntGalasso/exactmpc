@@ -1,12 +1,12 @@
-# Report B — GuardSet (Ciclo 7)
+# Report B — TOPP (Ciclo 8)
 
 ## Implementazione
-- `src/exactmpc/interface/guard_set.py`: GuardSet H-polytope con contains, support, intersect, sample, bounding_box, from_box.
-- Export in `interface/__init__.py`; re-export in `feasible_set.py`.
-- `tests/test_guard_set.py`: 6 test.
+- `src/exactmpc/baselines/topp.py`: `solve_topp` (scipy SLSQP) con variabili b_i, vincoli velocità/accelerazione, ottimizzazione tempo totale.
+- Export in `baselines/__init__.py`.
+- `tests/test_topp.py`: 4 test.
 
 ## Verifica
-- `pytest -q` → 44 passed.
+- `pytest -q` → 48 passed.
 
 ## Commit
-- `0626199` on main.
+- `ddec410` on main.
