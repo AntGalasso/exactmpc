@@ -1,1 +1,1 @@
-Revisione richiesta: verificare H2 training CLI/CSV; eseguire pytest.
+Revisione richiesta: verificare H2 gradient fix; eseguire pytest.

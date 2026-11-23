@@ -1,12 +1,11 @@
-# Report B — Ciclo 16: H2 training
+# Report B — Ciclo 17: H2 gradient fix
 
 ## Implementazione
-- `experiments/h2_training_through_layers.py`: training lineare via OptNetLayer.
-- CSV `results/data/h2_training.csv`.
+- `grad_q = grad_q + u` in H2 training.
 
 ## Verifica
-- CLI exit 0; CSV creato.
+- CLI exit 0; loss cambia tra epoche.
 - pytest -q → 59 passed.
 
 ## Commit
-- c241bf4. Push non riuscito (credenziali).
+- 46b0dff. Push non riuscito (credenziali).

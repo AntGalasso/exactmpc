@@ -65,6 +65,7 @@ def main(argv=None) -> int:
         # grad_u = P @ u + q per sample
         grad_u = P @ u + q  # (n, B)
         grad_q, _ = layer.backward(grad_u, q, h)
+        grad_q = grad_q + u
         grad_W = grad_q @ theta.T / B
         W = W - args.lr * grad_W
         rows.append((epoch, loss))
