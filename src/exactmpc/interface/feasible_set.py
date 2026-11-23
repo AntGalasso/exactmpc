@@ -1,8 +1,7 @@
 """Feasible set F of references and the guard set (statement T2, contribution C3).
 
 STATUS: qp_feasible and max_feasible_scale are IMPLEMENTED (tests/test_feasible_set.py).
-GuardSet is a STUB: it needs the reference-generic terminal ingredients (Kohler et al. 2019)
-or tracking MPC (Limon et al. 2008) to give recursive feasibility under changing references.
+GuardSet is IMPLEMENTED (H-polytope intersection; see guard_set.py).
 
 F = { theta : exists u with G u <= h(theta) } is convex (projection of a polyhedron), and
 A0 is a subset of F. Along a ray from a feasible point the feasible parameters form an

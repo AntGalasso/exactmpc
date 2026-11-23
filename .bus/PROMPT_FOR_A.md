@@ -1,1 +1,1 @@
-Revisione richiesta: verificare ExactMPCLayer; eseguire pytest.
+Revisione richiesta: verificare status comments; eseguire pytest.

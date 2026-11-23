@@ -1,7 +1,6 @@
 """Metrics.
 
-STATUS: certificate_summary IMPLEMENTED. Contour error, cycle time and violation counters are
-STUBS to be added with the planner (hypotheses H3, H4).
+STATUS: IMPLEMENTED (certificate_summary, contour_error, cycle_time, limit_violations).
 """
 
 from __future__ import annotations

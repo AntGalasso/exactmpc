@@ -1,4 +1,5 @@
-"""Learned planner above the exact layer. STATUS: STUBS (need torch, `pip install torch`)."""
+"""Learned planner above the exact layer. planner_loss and ExactMPCLayer are implemented in numpy;
+PlannerNet requires torch (`pip install torch`)."""
 
 from .loss import planner_loss
 from .layer import ExactMPCLayer

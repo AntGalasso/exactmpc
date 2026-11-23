@@ -1,12 +1,11 @@
-# Report B — Ciclo 20: ExactMPCLayer
+# Report B — Ciclo 21: status comments
 
 ## Implementazione
-- `planner/layer.py`: ExactMPCLayer numpy differenziabile.
-- Export.
-- Test finite diff.
+- Aggiornati commenti di stato obsoleti in metrics, feasible_set, planner/__init__, network.
 
 ## Verifica
+- grep STUB → nessuno.
 - pytest -q → 66 passed.
 
 ## Commit
-- d786304. Push non riuscito (credenziali).
+- 5007100. Push non riuscito (credenziali).

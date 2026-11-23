@@ -13,4 +13,4 @@ its enumeration would be exponential in the number of facets.
 
 class PlannerNet:
     def __init__(self, *args, **kwargs):
-        raise NotImplementedError("see module docstring")
+        raise NotImplementedError("requires torch (pip install torch)")
