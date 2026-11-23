@@ -7,7 +7,7 @@ Design rule from the project: the number of inequality rows kappa must stay smal
 listed in `*_steps`, not at every step of the horizon. Bounds on every step are possible
 (they are used in the feasibility checks) but make the enumeration 2^kappa non viable.
 
-Only single-output plants (ny = 1) are supported in this skeleton.
+Multi-output plants (ny >= 1) supported: z_hi/z_lo/band may be scalar or array length ny.
 
 Parameter theta = [x; r] with x the measured state and r the reference over the horizon.
 Constraint rows are affine in theta: h(theta) = h0 + Hth theta.

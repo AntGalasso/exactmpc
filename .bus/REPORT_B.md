@@ -1,11 +1,12 @@
-# Report B — Ciclo 17: H2 gradient fix
+# Report B — Ciclo 18: CondensedMPC multi-output
 
 ## Implementazione
-- `grad_q = grad_q + u` in H2 training.
+- Rimossa guardia NotImplementedError.
+- Supporto multi-output in CondensedMPC (theta, constraints, limits).
+- Test `test_condense_multi_mpc.py`.
 
 ## Verifica
-- CLI exit 0; loss cambia tra epoche.
-- pytest -q → 59 passed.
+- pytest -q → 60 passed.
 
 ## Commit
-- 46b0dff. Push non riuscito (credenziali).
+- 8ba7136. Push non riuscito (credenziali).

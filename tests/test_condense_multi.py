@@ -23,17 +23,3 @@ def test_condense_multi_output():
         zs.append(C @ x)
     zs = np.array(zs).ravel()
     np.testing.assert_allclose(O @ x0 + M @ u, zs, atol=1e-12)
-
-
-def test_condensed_mpc_rejects_multi_output():
-    A = np.eye(2)
-    B = np.eye(2)
-    C = np.eye(2)
-    plant = Plant("mo2", A, B, C, 0.1)
-    from exactmpc.mpc import CondensedMPC
-    try:
-        CondensedMPC(plant, f=3)
-    except NotImplementedError as e:
-        assert "single-output" in str(e) or "ny" in str(e)
-    else:
-        raise AssertionError("expected NotImplementedError")

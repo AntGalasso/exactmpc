@@ -1,1 +1,1 @@
-Revisione richiesta: verificare H2 gradient fix; eseguire pytest.
+Revisione richiesta: verificare CondensedMPC multi-output; eseguire pytest.

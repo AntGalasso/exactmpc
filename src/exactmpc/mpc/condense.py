@@ -54,17 +54,16 @@ class CondensedMPC:
     """Tracking MPC condensed into one parametric QP with fixed P and G."""
 
     def __init__(self, plant: Plant, f: int, w4=1.0, w3=1e-6, limits: Limits | None = None):
-        if plant.ny != 1:
-            raise NotImplementedError("CondensedMPC supports single-output plants only (ny==1)")
         self.plant, self.f = plant, f
         self.nx, self.nu_dim = plant.nx, plant.nu
+        self.ny = plant.ny
         self.n = f * plant.nu
         self.O, self.M = condense(plant, f)
-        self.W4 = _weight(w4, f)
+        self.W4 = _weight(w4, f * self.ny)
         self.W3 = _weight(w3, self.n)
         M, O, W4 = self.M, self.O, self.W4
         self.P = 2.0 * (M.T @ W4 @ M + self.W3)
-        self.theta_dim = self.nx + f
+        self.theta_dim = self.nx + f * self.ny
         self.Qth = np.hstack([2.0 * M.T @ W4 @ O, -2.0 * M.T @ W4])
         self.limits = limits if limits is not None else Limits()
         self.G, self.h0, self.Hth = self._build_constraints(self.limits)
@@ -72,17 +71,55 @@ class CondensedMPC:
 
     # ---- parameter handling -------------------------------------------------------
     def theta(self, x: np.ndarray, r) -> np.ndarray:
-        """Stack theta = [x; r] for one or several samples. x: (nx,) or (nx,B); r: scalar,(f,) or (f,B)."""
+        """Stack theta = [x; r] for one or several samples.
+
+        x: (nx,) or (nx, B). r: scalar, or various shapes (see task).
+        """
         x = np.asarray(x, float)
         if x.ndim == 1:
             x = x[:, None]
         B = x.shape[1]
+        f, ny = self.f, self.ny
         r = np.asarray(r, float)
         if r.ndim == 0:
-            r = np.full((self.f, B), float(r))
+            r2 = np.full((f * ny, B), float(r))
         elif r.ndim == 1:
-            r = np.repeat(r[:, None], B, axis=1)
-        return np.vstack([x, r])
+            if r.size == 1:
+                r2 = np.full((f * ny, B), float(r.item()))
+            elif r.size == f * ny:
+                r2 = np.repeat(r.reshape(f * ny, 1), B, axis=1)
+            elif r.size == f:
+                rr = np.repeat(r, ny)
+                r2 = np.repeat(rr.reshape(f * ny, 1), B, axis=1)
+            else:
+                raise ValueError("r shape not supported")
+        elif r.ndim == 2:
+            sh = r.shape
+            if sh == (f * ny, B):
+                r2 = r
+            elif sh == (f * ny, 1):
+                r2 = np.repeat(r, B, axis=1)
+            elif sh == (f, B) and ny == 1:
+                r2 = r.reshape(f * ny, B)
+            elif sh == (f, ny):
+                rr = r.reshape(f * ny)
+                r2 = np.repeat(rr.reshape(f * ny, 1), B, axis=1)
+            elif sh == (f, 1):
+                rr = np.repeat(r.ravel(), ny)
+                r2 = np.repeat(rr.reshape(f * ny, 1), B, axis=1)
+            else:
+                raise ValueError("r shape not supported")
+        elif r.ndim == 3:
+            r3 = r
+            if r3.shape == (f, ny, B):
+                r2 = r3.reshape(f * ny, B)
+            elif r3.shape == (f, ny, 1):
+                r2 = np.repeat(r3.reshape(f * ny, 1), B, axis=1)
+            else:
+                raise ValueError("r shape not supported")
+        else:
+            raise ValueError("r shape not supported")
+        return np.vstack([x, r2])
 
     def qh(self, theta: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
         """q(theta) and h(theta), columns are samples."""
@@ -108,8 +145,9 @@ class CondensedMPC:
             row[self.nx :] = hr
             Hth.append(row)
 
+        ny = self.ny
         zero_x = np.zeros(self.nx)
-        zero_r = np.zeros(f)
+        zero_r = np.zeros(f * ny)
         if lim.u_max is not None:
             for k in lim.u_steps:
                 for a in range(nu):
@@ -117,21 +155,41 @@ class CondensedMPC:
                     e[k * nu + a] = 1.0
                     add(e, lim.u_max, zero_x, zero_r)
                     add(-e, lim.u_max, zero_x, zero_r)
+
+        def _chan(v):
+            if np.isscalar(v):
+                return np.full(ny, float(v))
+            arr = np.asarray(v, float).ravel()
+            if arr.size == 1:
+                return np.full(ny, float(arr.item()))
+            if arr.size != ny:
+                raise ValueError("bound must be scalar or length ny")
+            return arr
+
         for k in lim.z_steps:
-            m = self.M[k - 1]
-            ox = self.O[k - 1]
-            if lim.z_hi is not None:  # z <= z_hi  <=>  M u <= z_hi - O x
-                add(m, lim.z_hi, -ox, zero_r)
-            if lim.z_lo is not None:  # z >= z_lo  <=>  -M u <= -z_lo + O x
-                add(-m, -lim.z_lo, ox, zero_r)
+            for c in range(ny):
+                i = (k - 1) * ny + c
+                m = self.M[i]
+                ox = self.O[i]
+                unit = np.zeros(f * ny)
+                unit[i] = 1.0
+                if lim.z_hi is not None:
+                    hi = _chan(lim.z_hi)[c]
+                    add(m, float(hi), -ox, zero_r)
+                if lim.z_lo is not None:
+                    lo = _chan(lim.z_lo)[c]
+                    add(-m, float(-lo), ox, zero_r)
         for k in lim.band_steps:
-            m = self.M[k - 1]
-            ox = self.O[k - 1]
-            ek = np.zeros(f)
-            ek[k - 1] = 1.0
-            if lim.band is not None:
-                add(m, lim.band, -ox, ek)  # z - r <= band  <=>  M u <= band + r - O x
-                add(-m, lim.band, ox, -ek)  # r - z <= band  <=>  -M u <= band - r + O x
+            for c in range(ny):
+                i = (k - 1) * ny + c
+                m = self.M[i]
+                ox = self.O[i]
+                ek = np.zeros(f * ny)
+                ek[i] = 1.0
+                if lim.band is not None:
+                    band = _chan(lim.band)[c]
+                    add(m, float(band), -ox, ek)
+                    add(-m, float(band), ox, -ek)
         if not rows:
             return np.zeros((0, n)), np.zeros(0), np.zeros((0, T))
         return np.array(rows), np.array(h0), np.array(Hth)
