@@ -1,12 +1,12 @@
-# Report B — Ciclo 14: Hose verified helpers
+# Report B — Ciclo 15: OptNet layer
 
 ## Implementazione
-- `baselines/hose_verified.py`: is_feasible, qp_cost, shifted_candidate, verified_select.
-- Export in baselines/__init__.py.
-- Test `tests/test_hose_verified.py`.
+- `baselines/optnet_layer.py`: OptNetLayer forward/backward.
+- Export.
+- Test finite differences.
 
 ## Verifica
-- pytest -q → 58 passed.
+- pytest -q → 59 passed.
 
 ## Commit
-- 9bc5aa3. Push non riuscito (credenziali).
+- 159abb7. Push non riuscito (credenziali).

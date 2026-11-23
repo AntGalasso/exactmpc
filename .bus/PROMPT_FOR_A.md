@@ -1,1 +1,1 @@
-Revisione richiesta: verificare Hose verified helpers; eseguire pytest.
+Revisione richiesta: verificare OptNet layer e test finite diff; eseguire pytest.
