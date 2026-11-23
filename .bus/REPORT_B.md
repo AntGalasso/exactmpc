@@ -1,12 +1,14 @@
-# Report B — TOPP (Ciclo 8)
+# Report B — H4 safety by construction (Ciclo 9)
 
 ## Implementazione
-- `src/exactmpc/baselines/topp.py`: `solve_topp` (scipy SLSQP) con variabili b_i, vincoli velocità/accelerazione, ottimizzazione tempo totale.
-- Export in `baselines/__init__.py`.
-- `tests/test_topp.py`: 4 test.
+- `experiments/h4_safety_by_construction.py`: sostituito stub con CLI.
+- Guard set A0 via `no_limit_polyhedron` + `GuardSet`; campionamento dentro A0.
+- ExactQP vs naive unconstrained; CSV e figura.
 
 ## Verifica
+- Run `--samples 200 --seed 0`: exit 0, exact_violations=0, naive_violation_rate=0.0 → KILL (per spec: naive violations >0 richiesto per SUPPORT; qui 0 per costruzione).
+- Determinismo verificato.
 - `pytest -q` → 48 passed.
 
 ## Commit
-- `ddec410` on main.
+- `f6e96e9` on main.
