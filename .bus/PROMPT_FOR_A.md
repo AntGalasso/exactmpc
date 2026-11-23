@@ -1,1 +1,1 @@
-Revisione richiesta: verificare wrapper OSQP/DAQP in `src/exactmpc/baselines/qp_solvers.py`, export in `__init__.py`, test `tests/test_qp_solvers.py`; eseguire `PYTHONPATH=src python -m pytest -q`; confermare gestione warm-start/infeasible/m=0 e assenza qpOASES.
+Revisione richiesta: verificare H3 TOPP CLI, CSV e figura, eseguire `PYTHONPATH=src python experiments/h3_planner_vs_scheduling.py --points 50` e pytest.

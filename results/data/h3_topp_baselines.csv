@@ -1,0 +1,4 @@
+contour,n_points,total_time,feasible
+circle,50,3.715044019837113,True
+square,50,4.4854214007610915,True
+lemniscate,50,4.203378594541683,True
