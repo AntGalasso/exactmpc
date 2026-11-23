@@ -1,4 +1,4 @@
-# TASK A -> B (Ciclo 2)
+# TASK A -> B (Ciclo 3)
 
 ## Ruolo e vincoli
 Agente B (Builder): implementa integralmente questo task in `src/`, `tests/`.
@@ -6,49 +6,59 @@ Nessun stub, TODO o `pass`. Float64. Esegui `pytest` (tutti i test passano). Doc
 `.bus/REPORT_B.md`, git commit & push, scrive `.bus/PROMPT_FOR_A.md`, poi `touch .bus/ready_for_a`.
 
 ## Obiettivo
-Sostituire lo stub `src/exactmpc/baselines/qp_solvers.py` con wrapper robusti per OSQP e DAQP
-(available nell'ambiente) con API uniforme, timing, gestione warm-start e casi infeasibili.
-qpOASES non è disponibile: non implementare stub; documentare l'assenza.
+Creare il pacchetto `src/exactmpc/data/` e implementare `sobol_walk.py`: generatore di punti
+quasi-casuali (Sobol) e campionatore Hit-and-Run con centro di Chebyshev per politopi
+`{A x <= b}`, con supporto multiprocessing e senza leak di memoria. Base del Modulo C (Scaling).
 
-## File da modificare / creare
-- `src/exactmpc/baselines/qp_solvers.py` (rimpiazza stub)
-- `src/exactmpc/baselines/__init__.py` (esporta le nuove funzioni)
-- `tests/test_qp_solvers.py` (nuovo)
+## File da creare / modificare
+- `src/exactmpc/data/__init__.py`
+- `src/exactmpc/data/sobol_walk.py`
+- `tests/test_sobol_walk.py`
 
 ## API richiesta
 ```python
-def solve_osqp(P, q, G, h, *, x0=None, eps_abs=1e-8, eps_rel=1e-8,
-               max_iter=10000, polish=True, verbose=False) -> tuple[np.ndarray, float, int, str]: ...
+def sobol_points(n: int, d: int, *, seed: int = 0, scramble: bool = True,
+                 bounds: tuple[np.ndarray, np.ndarray] | None = None) -> np.ndarray: ...
 
-def solve_daqp(P, q, G, h, *, x0=None, primal_tol=1e-8, dual_tol=1e-12,
-               iter_limit=10000, verbose=False) -> tuple[np.ndarray, float, int, str]: ...
+def chebyshev_center(A: np.ndarray, b: np.ndarray) -> tuple[np.ndarray, float]: ...
+
+def hit_and_run(A: np.ndarray, b: np.ndarray, x0: np.ndarray, n_samples: int, *,
+               burnin: int = 100, thin: int = 1, seed: int = 0) -> np.ndarray: ...
+
+def sample_polytope(A: np.ndarray, b: np.ndarray, n_samples: int, *,
+                   x0: np.ndarray | None = None, burnin: int = 100, thin: int = 1,
+                   seed: int = 0, n_jobs: int = 1) -> np.ndarray: ...
 ```
-Ritorno: `(u, elapsed_seconds, iterations, status)`.
 
 ## Specifiche
-1. Input float64; `P` simmetrizzato (`0.5*(P+P.T)`). Forme: P `(n,n)`, q `(n,)`, G `(m,n)`, h `(m,)`.
-2. Vincoli: `G @ u <= h`. Gestire `m=0` (nessun vincolo) senza crash.
-3. OSQP: usare matrici sparse CSC per P e G; `l=-inf`, `u=h`. Warm-start: se `x0` fornito, `solver.warm_start(x=x0)` prima di `solve()`.
-4. DAQP: chiamare `daqp.solve(P, q, G, h, blower=-inf, primal_start=x0, ...)`; passare `primal_tol`, `dual_tol`, `iter_limit`.
-5. Tempo: misurare con `time.perf_counter()` l'intera chiamata (setup + solve).
-6. Stato: stringa `"solved"` se convergenza; altrimenti status originale (es. `"primal infeasible"`, exitflag).
-7. Soluzione: array float64 se solved; altrimenti `np.full(n, np.nan)`.
-8. Iterazioni: int (0 per caso non vincolato o se non disponibile).
-9. Nessun uso di qpOASES; documentare in docstring che non è disponibile nell'ambiente.
-10. Esportare da `baselines/__init__.py`: `solve_osqp`, `solve_daqp`, `solve_slsqp`.
+1. `sobol_points`: usa `scipy.stats.qmc.Sobol`; ritorna shape `(n, d)` in `[0,1]^d` (o bounds se forniti).
+   Scalatura bounds: `lo + pts*(hi-lo)`.
+2. `chebyshev_center`: risolve LP (scipy.optimize.linprog, HiGHS) massimizzando il raggio
+   inscritto; ritorna `(centro, raggio)`. Errore chiaro se politopo vuoto.
+3. `hit_and_run`: campiona uniformemente in `{A x <= b}` partendo da `x0` fattibile.
+   - Direzione uniforme su sfera (normalizzata).
+   - Calcolo λ_min/λ_max lungo la retta; campionamento λ uniforme.
+   - burn-in e thinning.
+   - Ritorna `(n_samples, d)`.
+4. `sample_polytope`: se `x0 is None`, usa `chebyshev_center` come punto iniziale.
+   - `n_jobs > 1`: suddividere i campioni tra worker (multiprocessing), chiudere il pool.
+   - Deterministico per seed.
+   - Nessun leak: usare context manager / `pool.close(); pool.join()`.
+5. Float64 ovunque. Validare forme e fattibilità iniziale.
 
-## Test richiesti (`tests/test_qp_solvers.py`)
-- QP convesso casuale (n=4, m=6): soluzione di entrambi i solver entro 1e-6 da `solve_slsqp` su istanze fattibili.
-- Caso non vincolato (m=0): soluzione `-P^{-1} q`.
-- Caso infeasible: ritorno nan e status != "solved".
-- Warm-start con `x0` non genera eccezioni e ritorna solved.
-- `elapsed >= 0`, `iterations >= 0`.
+## Test richiesti (`tests/test_sobol_walk.py`)
+- `sobol_points(16, 3)` shape e range [0,1].
+- `chebyshev_center` su quadrato [-1,1]^2: centro ~0, raggio ~1.
+- `hit_and_run` / `sample_polytope` su quadrato: tutti i punti soddisfano `A x <= b + 1e-9`.
+- Determinismo: stesso seed => stesso output.
+- `n_jobs=2` produce `n_samples` punti validi.
+- Politopo vuoto: `chebyshev_center` solleva ValueError.
 
 ## Verifica
 - `PYTHONPATH=src python -m pytest -q` passa (test esistenti + nuovi).
-- Import: `from exactmpc.baselines import solve_osqp, solve_daqp, solve_slsqp`.
+- Import: `from exactmpc.data import sobol_points, sample_polytope`.
 
 ## Note
-- Non modificare il core numerico (`exact/`, `mpc/`).
-- Non installare nuove dipendenze (osqp e daqp già presenti).
-- Float64 ovunque.
+- Non modificare core (`exact/`, `mpc/`, `interface/`).
+- Usare solo numpy/scipy (già disponibili).
+- Multiprocessing: preferire `multiprocessing.get_context("spawn")` per portabilità.

@@ -1,28 +1,18 @@
-# Report B — QP solver wrappers (Ciclo 2)
+# Report B — Sobol / Hit-and-Run data (Ciclo 3)
 
 ## Implementazione
-- `src/exactmpc/baselines/qp_solvers.py`: implementati `solve_osqp` e `solve_daqp` con API uniforme `(u, elapsed, iterations, status)`.
-- `src/exactmpc/baselines/__init__.py`: esporta `solve_slsqp`, `solve_osqp`, `solve_daqp`.
-- `tests/test_qp_solvers.py`: nuovi test (random convex QP, unconstrained, infeasible, warm-start, timing/iterazioni).
-- qpOASES non disponibile nell'ambiente: non implementato (documentato in docstring), nessuno stub.
-
-## Specifiche rispettate
-- Input float64, P simmetrizzato.
-- Vincoli `G @ u <= h`, gestione `m=0`.
-- OSQP: matrici sparse CSC per P e G, `l=-inf`, `u=h`, warm-start via `solver.warm_start(x=x0)`.
-- DAQP: `daqp.solve(P, q, G, h, blower=-inf array, primal_start=x0, ...)`.
-- Timing con `time.perf_counter()` su setup+solve.
-- Stato `"solved"` o status originale; soluzione nan se non solved.
-- Iterazioni int (0 se non disponibili).
+- Creato `src/exactmpc/data/__init__.py` e `src/exactmpc/data/sobol_walk.py`.
+- Funzioni: `sobol_points`, `chebyshev_center`, `hit_and_run`, `sample_polytope`.
+- `tests/test_sobol_walk.py`: 6 nuovi test.
 
 ## Verifica
-- `PYTHONPATH=src python -m pytest -q` (via .venv): 29 passed, 0 failed (25 esistenti + 4 nuovi).
-- Import verificato: `from exactmpc.baselines import solve_osqp, solve_daqp, solve_slsqp`.
+- `PYTHONPATH=src python -m pytest -q` (via .venv): 35 passed, 0 failed (29 esistenti + 6 nuovi).
+- Import verificato: `from exactmpc.data import sobol_points, sample_polytope`.
+- Test n_jobs=2 produce 40 punti validi e fattibili.
 
 ## Note
-- Avvisi di deprecazione osqp (`polish`/`raise_error`) non bloccanti; API richiesta usa `polish=True`.
-- Nessuna modifica al core numerico (`exact/`, `mpc/`).
-- Nessuna nuova dipendenza installata.
+- Uso scipy.stats.qmc.Sobol, scipy.optimize.linprog (HiGHS), multiprocessing spawn.
+- Nessuna modifica al core (`exact/`, `mpc/`, `interface/`).
 
 ## Commit
-- `52ce8af` on main
+- `c86a2ee` on main

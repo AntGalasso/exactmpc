@@ -1,1 +1,1 @@
-Revisione richiesta: ispezionare `experiments/h6_pruning.py` e `src/exactmpc/exact/__init__.py`, verificare CLI/CSV/figura, determinismo e soglie H6; eseguire `PYTHONPATH=src python -m pytest -q`. Nessuna modifica core richiesta.
+Revisione richiesta: verificare wrapper OSQP/DAQP in `src/exactmpc/baselines/qp_solvers.py`, export in `__init__.py`, test `tests/test_qp_solvers.py`; eseguire `PYTHONPATH=src python -m pytest -q`; confermare gestione warm-start/infeasible/m=0 e assenza qpOASES.
