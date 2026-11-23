@@ -37,8 +37,6 @@ def max_feasible_scale(G: np.ndarray, h0: np.ndarray, Hth: np.ndarray, theta0: n
     return lo
 
 
-class GuardSet:
-    """STUB. A subset R_adm of F, built with terminal ingredients, on which the planner may act."""
+from .guard_set import GuardSet  # re-export for backward compatibility
 
-    def __init__(self, *args, **kwargs):
-        raise NotImplementedError("T2: guard set with recursive feasibility under reference changes")
+__all__ = ["GuardSet"]

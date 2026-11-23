@@ -1,14 +1,12 @@
-# Report B — Benchmark suite (Ciclo 6)
+# Report B — GuardSet (Ciclo 7)
 
 ## Implementazione
-- `src/exactmpc/data/benchmark_suite.py`: LEVELS L1..L4, `generate_instance`, `generate_level`.
-- Export in `src/exactmpc/data/__init__.py`.
-- `tests/test_benchmark_suite.py`: 3 test leggeri (L1, 2 istanze).
-- CLI: `python -m exactmpc.data.benchmark_suite --level L1 --instances ...`.
+- `src/exactmpc/interface/guard_set.py`: GuardSet H-polytope con contains, support, intersect, sample, bounding_box, from_box.
+- Export in `interface/__init__.py`; re-export in `feasible_set.py`.
+- `tests/test_guard_set.py`: 6 test.
 
 ## Verifica
-- `pytest -q` → 38 passed.
-- CLI L1 2 istanze n_jobs=2 → file npz creato con forme corrette.
+- `pytest -q` → 44 passed.
 
 ## Commit
-- `28496d8` on main.
+- `0626199` on main.
