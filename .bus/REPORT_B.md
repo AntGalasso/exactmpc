@@ -1,12 +1,12 @@
-# Report B — Ciclo 19: planner_loss
+# Report B — Ciclo 20: ExactMPCLayer
 
 ## Implementazione
-- `planner/loss.py`: planner_loss numpy pura.
+- `planner/layer.py`: ExactMPCLayer numpy differenziabile.
 - Export.
-- Test `test_planner_loss.py`.
+- Test finite diff.
 
 ## Verifica
-- pytest -q → 63 passed.
+- pytest -q → 66 passed.
 
 ## Commit
-- 08b7b29. Push non riuscito (credenziali).
+- d786304. Push non riuscito (credenziali).
