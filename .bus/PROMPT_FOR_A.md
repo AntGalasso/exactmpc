@@ -1,1 +1,1 @@
-Revisione richiesta: verificare OptNet layer e test finite diff; eseguire pytest.
+Revisione richiesta: verificare H2 training CLI/CSV; eseguire pytest.
