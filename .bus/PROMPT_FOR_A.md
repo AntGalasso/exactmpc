@@ -1,1 +1,1 @@
-Revisione richiesta: verificare status comments; eseguire pytest.
+Revisione richiesta: verificare PlannerNet; eseguire pytest.

@@ -1,11 +1,12 @@
-# Report B — Ciclo 21: status comments
+# Report B — Ciclo 22: PlannerNet
 
 ## Implementazione
-- Aggiornati commenti di stato obsoleti in metrics, feasible_set, planner/__init__, network.
+- `planner/network.py`: PlannerNet numpy MLP bounded.
+- Export.
+- Test.
 
 ## Verifica
-- grep STUB → nessuno.
-- pytest -q → 66 passed.
+- pytest -q → 70 passed.
 
 ## Commit
-- 5007100. Push non riuscito (credenziali).
+- bb5a5ad. Push non riuscito (credenziali).
