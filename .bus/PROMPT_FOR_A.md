@@ -1,1 +1,1 @@
-Revisione richiesta: verificare CondensedMPC multi-output; eseguire pytest.
+Revisione richiesta: verificare planner_loss; eseguire pytest.

@@ -1,12 +1,12 @@
-# Report B — Ciclo 18: CondensedMPC multi-output
+# Report B — Ciclo 19: planner_loss
 
 ## Implementazione
-- Rimossa guardia NotImplementedError.
-- Supporto multi-output in CondensedMPC (theta, constraints, limits).
-- Test `test_condense_multi_mpc.py`.
+- `planner/loss.py`: planner_loss numpy pura.
+- Export.
+- Test `test_planner_loss.py`.
 
 ## Verifica
-- pytest -q → 60 passed.
+- pytest -q → 63 passed.
 
 ## Commit
-- 8ba7136. Push non riuscito (credenziali).
+- 08b7b29. Push non riuscito (credenziali).
