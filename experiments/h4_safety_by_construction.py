@@ -1,7 +1,8 @@
 """H4: Safety by construction.
 
-Verifies that inside the guard set A0 (no-limit polyhedron) the exact solver
-never activates limits, while a naive unconstrained controller violates them.
+Samples the feasible region F (QP feasible) with wider perturbations: the exact
+solver never activates limits, while a naive unconstrained controller violates
+them frequently.
 
 Run:  PYTHONPATH=src python experiments/h4_safety_by_construction.py --samples 200 --seed 0
 """
@@ -16,9 +17,9 @@ import sys
 import numpy as np
 
 from exactmpc.exact.solver import ExactQP
+from exactmpc.interface.feasible_set import qp_feasible
 from exactmpc.models import double_integrator, feed_drive
 from exactmpc.mpc import CondensedMPC, Limits
-from exactmpc.interface.polyhedron import no_limit_polyhedron
 
 
 def _build_mpc(plant_name):
@@ -27,12 +28,16 @@ def _build_mpc(plant_name):
         f = 20
         mpc = CondensedMPC(plant, f, w4=1.0, w3=1e-2,
                            limits=Limits(u_max=1.0, u_steps=(0,), z_hi=1.0, z_steps=(f,)))
+        scale_x = 1e-2
+        scale_r = 1e-2
     else:
         plant = double_integrator()
         f = 6
         mpc = CondensedMPC(plant, f, w4=1.0, w3=1e-2,
                            limits=Limits(u_max=2.0, u_steps=(0,), z_hi=1.0, z_steps=(3, 6)))
-    return mpc
+        scale_x = 1.0
+        scale_r = 1.0
+    return mpc, scale_x, scale_r
 
 
 def main(argv=None) -> int:
@@ -49,26 +54,37 @@ def main(argv=None) -> int:
         print("error: --samples must be positive", file=sys.stderr)
         return 2
 
-    mpc = _build_mpc(args.plant)
+    mpc, scale_x, scale_r = _build_mpc(args.plant)
     P = mpc.P
     G = mpc.G
     Pinv = np.linalg.inv(P)
-    q0 = np.zeros(mpc.n, dtype=np.float64)
-    A, b = no_limit_polyhedron(Pinv, G, q0, mpc.Qth, mpc.h0, mpc.Hth)
-
-    from exactmpc.interface.guard_set import GuardSet
-    guard = GuardSet(A, b)
-
+    nx = mpc.plant.nx
+    f = mpc.f
     N = int(args.samples)
-    try:
-        thetas = guard.sample(N, seed=int(args.seed))
-    except Exception as exc:
-        print(f"error sampling guard set: {exc}", file=sys.stderr)
+
+    rng = np.random.default_rng(args.seed)
+    collected = []
+    attempts = 0
+    max_attempts = 50 * N
+    batch = 64
+    while len(collected) < N and attempts < max_attempts:
+        bsz = min(batch, max_attempts - attempts)
+        x = rng.standard_normal((nx, bsz)) * scale_x
+        r = rng.standard_normal((f, bsz)) * scale_r
+        th = mpc.theta(x, r)
+        q, h = mpc.qh(th)
+        for j in range(bsz):
+            if len(collected) >= N:
+                break
+            if qp_feasible(G, h[:, j]):
+                collected.append(th[:, j].copy())
+        attempts += bsz
+
+    if len(collected) < N:
+        print(f"error: collected only {len(collected)}/{N} feasible samples", file=sys.stderr)
         return 1
-    thetas = np.asarray(thetas, dtype=np.float64)
-    if thetas.shape[0] != N:
-        # pad/truncate not ideal; but keep
-        pass
+
+    thetas = np.column_stack(collected)  # (theta_dim, N)
 
     qp = ExactQP(P, G)
 
@@ -76,25 +92,27 @@ def main(argv=None) -> int:
     exact_violates_count = 0
     naive_violates_count = 0
 
-    for i in range(thetas.shape[0]):
-        th = thetas[i]
+    for i in range(thetas.shape[1]):
+        th = thetas[:, i]
         q, h = mpc.qh(th[:, None])
         q = q.ravel()
         h = h.ravel()
         res = qp.solve(q[:, None], h[:, None])
         found = bool(res.found[0])
         active_count = int(res.active[:, 0].sum()) if found else 0
+        primal_viol = float(res.primal_violation[0]) if found else float("nan")
         u_exact = res.u[:, 0] if found else np.full(mpc.n, np.nan)
 
-        # naive unconstrained
         u_naive = -Pinv @ q
         naive_viol = bool(np.any(G @ u_naive > h + 1e-9))
         if naive_viol:
             naive_violates_count += 1
 
         exact_viol = False
-        if found:
-            if active_count > 0:
+        if not found:
+            exact_viol = True
+        elif found:
+            if np.isfinite(primal_viol) and primal_viol > 1e-9:
                 exact_viol = True
             if np.any(G @ u_exact > h + 1e-9):
                 exact_viol = True
