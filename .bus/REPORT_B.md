@@ -1,17 +1,12 @@
-# Report B — Ciclo 12: H3 TOPP baselines
+# Report B — Ciclo 13: condense multi-output
 
 ## Implementazione
-- Rimpiazzato stub `experiments/h3_planner_vs_scheduling.py` con CLI.
-- Output CSV `results/data/h3_topp_baselines.csv`, figura `results/figures/h3_topp_baselines.png`.
+- `condense()` supporta ny>1: O (f*ny,nx), M (f*ny,f*nu).
+- `CondensedMPC.__init__` solleva NotImplementedError chiaro per ny!=1.
+- Nuovo test `tests/test_condense_multi.py`.
 
 ## Verifica
-- `python experiments/... --points 50` exit 0; CSV/figura creati.
-- `pytest -q` → 52 passed.
-
-## Risultati (50 pt, v_max=a_max=1)
-- circle: 3.7150
-- square: 4.4854
-- lemniscate: 4.2034
+- pytest -q → 54 passed.
 
 ## Commit
-- `5e655dd` on main. Push non riuscito (credenziali).
+- 3c3e611. Push non riuscito (credenziali).

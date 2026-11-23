@@ -19,22 +19,29 @@ from .limits import Limits
 
 
 def condense(plant: Plant, f: int) -> tuple[np.ndarray, np.ndarray]:
-    """Return (O, M) with z = O x + M u over the horizon f (single output)."""
-    if plant.ny != 1:
-        raise NotImplementedError("single-output plants only in this skeleton")
+    """Return (O, M) with z = O x + M u over horizon f (multi-output).
+
+    O shape (f*ny, nx), M shape (f*ny, f*nu). Row i*ny+c = C[c] @ A^(i+1).
+    Block (i*ny+c, j*nu:(j+1)*nu) = C[c] @ A^(i-j) @ B for j<=i.
+    """
     A, B, C = plant.A, plant.B, plant.C
+    ny = plant.ny
     nu = plant.nu
-    O = np.zeros((f, plant.nx))
-    M = np.zeros((f, f * nu))
-    Ap = np.eye(plant.nx)
+    nx = plant.nx
+    O = np.zeros((f * ny, nx), dtype=np.float64)
+    M = np.zeros((f * ny, f * nu), dtype=np.float64)
+    Ap = np.eye(nx)
     powers = []
     for _ in range(f):
-        powers.append(Ap)
+        powers.append(Ap.copy())
         Ap = A @ Ap
     for i in range(f):
-        O[i] = (C @ A @ powers[i]).ravel()
-        for j in range(i + 1):
-            M[i, j * nu : (j + 1) * nu] = (C @ powers[i - j] @ B).ravel()
+        for c in range(ny):
+            row = i * ny + c
+            Ci = C[c]  # (nx,)
+            O[row] = (Ci @ A @ powers[i]).ravel()
+            for j in range(i + 1):
+                M[row, j * nu : (j + 1) * nu] = (Ci @ powers[i - j] @ B).ravel()
     return O, M
 
 
@@ -47,6 +54,8 @@ class CondensedMPC:
     """Tracking MPC condensed into one parametric QP with fixed P and G."""
 
     def __init__(self, plant: Plant, f: int, w4=1.0, w3=1e-6, limits: Limits | None = None):
+        if plant.ny != 1:
+            raise NotImplementedError("CondensedMPC supports single-output plants only (ny==1)")
         self.plant, self.f = plant, f
         self.nx, self.nu_dim = plant.nx, plant.nu
         self.n = f * plant.nu
