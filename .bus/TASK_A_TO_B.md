@@ -1,64 +1,54 @@
-# TASK A -> B (Ciclo 1)
+# TASK A -> B (Ciclo 2)
 
 ## Ruolo e vincoli
-Agente B (Builder): implementa integralmente questo task in `src/`, `experiments/`, `tests/`.
-Non modificare altri moduli core se non strettamente necessario. Nessun stub, TODO o `pass`.
-Esegui `pytest` garantendo 100% pass in float64. Documenta in `.bus/REPORT_B.md`,
-fa git commit & push, scrive `.bus/PROMPT_FOR_A.md`, poi `touch .bus/ready_for_a`.
+Agente B (Builder): implementa integralmente questo task in `src/`, `tests/`.
+Nessun stub, TODO o `pass`. Float64. Esegui `pytest` (tutti i test passano). Documenta in
+`.bus/REPORT_B.md`, git commit & push, scrive `.bus/PROMPT_FOR_A.md`, poi `touch .bus/ready_for_a`.
 
 ## Obiettivo
-Sostituire lo stub `experiments/h6_pruning.py` con un esperimento CLI completo e riproducibile
-che misura l'efficienza del pruning sonoro (`exact.pruning`) rispetto all'enumerazione completa,
-su impianti con Hessiana positiva definita, e genera dati + figura (ipotesi H6).
+Sostituire lo stub `src/exactmpc/baselines/qp_solvers.py` con wrapper robusti per OSQP e DAQP
+(available nell'ambiente) con API uniforme, timing, gestione warm-start e casi infeasibili.
+qpOASES non è disponibile: non implementare stub; documentare l'assenza.
 
 ## File da modificare / creare
-- `experiments/h6_pruning.py` (rimpiazza stub)
-- (opzionale, consigliato) `src/exactmpc/exact/__init__.py`: esportare `solve_exact_pruned_batch`
-- Nessun altro file core.
+- `src/exactmpc/baselines/qp_solvers.py` (rimpiazza stub)
+- `src/exactmpc/baselines/__init__.py` (esporta le nuove funzioni)
+- `tests/test_qp_solvers.py` (nuovo)
 
-## Specifiche funzionali
-1. CLI con `argparse`:
-   - `--samples` (int, default 2000)
-   - `--seed` (int, default 0)
-   - `--plants` (choices: `feed_drive`, `double_integrator`; default entrambi)
-   - `--outdir` (str, default `results`)
-   - `--chunk` (int, default 256)
-   - `--no-plot` (flag)
-2. Per ogni pianta selezionata costruire un `CondensedMPC` con `P > 0` (w3 > 0) e un numero di vincoli
-   kappa <= 6, senza vincoli dipendenti dal riferimento (band) per mantenere fattibilità.
-   - `double_integrator`: f=6, Limits(u_max=2.0, u_steps=(0,), z_hi=1.0, z_steps=(3,6)).
-   - `feed_drive`: f=20, w3 calibrato come in H1, Limits(u_max, u_steps=(0,), z_hi, z_steps=(f,)).
-3. Campionamento stati:
-   - `x` shape `(nx, N)`, `r` shape `(f, N)`; theta via `mpc.theta(x, r)`.
-   - Segnali piccoli (ordine 1e-2 per feed_drive; 0.1 per double_integrator) per avere istanze fattibili.
-   - Processare in chunk di `--chunk` campioni per evitare picchi di memoria.
-4. Per ogni chunk:
-   - `q, h = mpc.qh(theta_chunk)`
-   - `u, nu, active, visited, total = solve_exact_pruned_batch(mpc.P, q, mpc.G, h)`
-   - Calcolare `found = ~np.isnan(u[0])` (o equivalente), `n_active = active.sum(axis=0)`.
-   - Salvare righe con colonne:
-     `plant, seed, sample_idx, kappa, visited, total, fraction, found, n_active`.
-5. Output dati:
-   - Creare `results/data/` se assente.
-   - Scrivere `results/data/h6_pruning.csv` (header incluso) in float64/int.
-   - Se `pyarrow` disponibile, scrivere anche `results/data/h6_pruning.parquet` (opzionale, non bloccante).
-6. Output figura:
-   - Se non `--no-plot` e matplotlib disponibile, creare `results/figures/h6_pruning.png`
-     con istogramma della frazione `visited/total` per pianta (subplot o overlay con legenda).
-   - Se matplotlib non disponibile, stampare warning e continuare (exit 0).
-7. Stampa a stdout un riepilogo per pianta:
-   - campioni totali, fattibili (found), kappa, visited medio, frazione media/mediana/max.
-   - Verdetto H6: `KILL` se frazione media > 0.5 altrimenti `SUPPORT`.
-8. Determinismo: stesso `--seed` => stesso CSV (a meno dell'ordine delle righe, che deve essere deterministico).
-9. Nessun `pass`, `TODO`, stub. Gestire errori di import opzionali (matplotlib/pyarrow) con messaggi chiari.
+## API richiesta
+```python
+def solve_osqp(P, q, G, h, *, x0=None, eps_abs=1e-8, eps_rel=1e-8,
+               max_iter=10000, polish=True, verbose=False) -> tuple[np.ndarray, float, int, str]: ...
+
+def solve_daqp(P, q, G, h, *, x0=None, primal_tol=1e-8, dual_tol=1e-12,
+               iter_limit=10000, verbose=False) -> tuple[np.ndarray, float, int, str]: ...
+```
+Ritorno: `(u, elapsed_seconds, iterations, status)`.
+
+## Specifiche
+1. Input float64; `P` simmetrizzato (`0.5*(P+P.T)`). Forme: P `(n,n)`, q `(n,)`, G `(m,n)`, h `(m,)`.
+2. Vincoli: `G @ u <= h`. Gestire `m=0` (nessun vincolo) senza crash.
+3. OSQP: usare matrici sparse CSC per P e G; `l=-inf`, `u=h`. Warm-start: se `x0` fornito, `solver.warm_start(x=x0)` prima di `solve()`.
+4. DAQP: chiamare `daqp.solve(P, q, G, h, blower=-inf, primal_start=x0, ...)`; passare `primal_tol`, `dual_tol`, `iter_limit`.
+5. Tempo: misurare con `time.perf_counter()` l'intera chiamata (setup + solve).
+6. Stato: stringa `"solved"` se convergenza; altrimenti status originale (es. `"primal infeasible"`, exitflag).
+7. Soluzione: array float64 se solved; altrimenti `np.full(n, np.nan)`.
+8. Iterazioni: int (0 per caso non vincolato o se non disponibile).
+9. Nessun uso di qpOASES; documentare in docstring che non è disponibile nell'ambiente.
+10. Esportare da `baselines/__init__.py`: `solve_osqp`, `solve_daqp`, `solve_slsqp`.
+
+## Test richiesti (`tests/test_qp_solvers.py`)
+- QP convesso casuale (n=4, m=6): soluzione di entrambi i solver entro 1e-6 da `solve_slsqp` su istanze fattibili.
+- Caso non vincolato (m=0): soluzione `-P^{-1} q`.
+- Caso infeasible: ritorno nan e status != "solved".
+- Warm-start con `x0` non genera eccezioni e ritorna solved.
+- `elapsed >= 0`, `iterations >= 0`.
 
 ## Verifica
-- `PYTHONPATH=src python experiments/h6_pruning.py --samples 500 --seed 0` termina con exit 0
-  e crea `results/data/h6_pruning.csv` e `results/figures/h6_pruning.png`.
-- `PYTHONPATH=src python -m pytest -q` passa (25 test esistenti; nessuna regressione).
-- Controllo manuale: `visited <= total` per ogni riga; frazione in [0,1].
+- `PYTHONPATH=src python -m pytest -q` passa (test esistenti + nuovi).
+- Import: `from exactmpc.baselines import solve_osqp, solve_daqp, solve_slsqp`.
 
 ## Note
-- Il pruning vale solo per `P > 0`; non usare `ExactSingularQP`.
-- `solve_exact_pruned_batch` va importato da `exactmpc.exact.pruning`.
-- Non modificare il core numerico.
+- Non modificare il core numerico (`exact/`, `mpc/`).
+- Non installare nuove dipendenze (osqp e daqp già presenti).
+- Float64 ovunque.

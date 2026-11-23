@@ -1,3 +1,4 @@
 from .reference_qp import solve_slsqp
+from .qp_solvers import solve_osqp, solve_daqp
 
-__all__ = ["solve_slsqp"]
+__all__ = ["solve_slsqp", "solve_osqp", "solve_daqp"]

@@ -1,30 +1,28 @@
-# Report B — H6 pruning experiment (Ciclo 1)
-
-## Commit
-- `1abc38c` on main
+# Report B — QP solver wrappers (Ciclo 2)
 
 ## Implementazione
-- `experiments/h6_pruning.py`: sostituito stub con CLI completo (argparse, chunking, CSV, figura opzionale, riepilogo H6).
-- `src/exactmpc/exact/__init__.py`: esportato `solve_exact_pruned_batch`.
-- Import da `exactmpc.exact.pruning` (come richiesto).
+- `src/exactmpc/baselines/qp_solvers.py`: implementati `solve_osqp` e `solve_daqp` con API uniforme `(u, elapsed, iterations, status)`.
+- `src/exactmpc/baselines/__init__.py`: esporta `solve_slsqp`, `solve_osqp`, `solve_daqp`.
+- `tests/test_qp_solvers.py`: nuovi test (random convex QP, unconstrained, infeasible, warm-start, timing/iterazioni).
+- qpOASES non disponibile nell'ambiente: non implementato (documentato in docstring), nessuno stub.
 
-## Comandi eseguiti
-- `PYTHONPATH=src python experiments/h6_pruning.py --samples 500 --seed 0` -> exit 0, crea `results/data/h6_pruning.csv` e `results/figures/h6_pruning.png`.
-- `PYTHONPATH=src python -m pytest -q` -> 25 passed, 0 failed.
-- Controllo manuale: `visited <= total` per tutte le 1000 righe; frazione in [0,1].
+## Specifiche rispettate
+- Input float64, P simmetrizzato.
+- Vincoli `G @ u <= h`, gestione `m=0`.
+- OSQP: matrici sparse CSC per P e G, `l=-inf`, `u=h`, warm-start via `solver.warm_start(x=x0)`.
+- DAQP: `daqp.solve(P, q, G, h, blower=-inf array, primal_start=x0, ...)`.
+- Timing con `time.perf_counter()` su setup+solve.
+- Stato `"solved"` o status originale; soluzione nan se non solved.
+- Iterazioni int (0 se non disponibili).
 
-## Parametri run di verifica
-- samples=500, seed=0, plants=[feed_drive, double_integrator], chunk=256.
-
-## Risultati (500 campioni per pianta)
-- feed_drive: found=500/500, kappa=3, visited_mean=3.742, frac_mean=0.5346, frac_median=0.4286, frac_max=0.8571 -> verdetto H6: KILL.
-- double_integrator: found=500/500, kappa=4, visited_mean=4.010, frac_mean=0.2673, frac_median=0.2667, frac_max=0.3333 -> verdetto H6: SUPPORT.
-
-## Determinismo
-- Riesecuzione con stesso --seed produce CSV identico (diff vuoto).
+## Verifica
+- `PYTHONPATH=src python -m pytest -q` (via .venv): 29 passed, 0 failed (25 esistenti + 4 nuovi).
+- Import verificato: `from exactmpc.baselines import solve_osqp, solve_daqp, solve_slsqp`.
 
 ## Note
-- Hessian P > 0 (w3 > 0) per entrambe le piante; nessun uso di ExactSingularQP.
-- Nessun stub/TODO/pass residuo.
-- pyarrow non disponibile nell'ambiente: output parquet saltato (non bloccante).
-- matplotlib disponibile: figura generata.
+- Avvisi di deprecazione osqp (`polish`/`raise_error`) non bloccanti; API richiesta usa `polish=True`.
+- Nessuna modifica al core numerico (`exact/`, `mpc/`).
+- Nessuna nuova dipendenza installata.
+
+## Commit
+- `52ce8af` on main
