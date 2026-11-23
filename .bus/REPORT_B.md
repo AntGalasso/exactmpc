@@ -1,12 +1,12 @@
-# Report B — Ciclo 13: condense multi-output
+# Report B — Ciclo 14: Hose verified helpers
 
 ## Implementazione
-- `condense()` supporta ny>1: O (f*ny,nx), M (f*ny,f*nu).
-- `CondensedMPC.__init__` solleva NotImplementedError chiaro per ny!=1.
-- Nuovo test `tests/test_condense_multi.py`.
+- `baselines/hose_verified.py`: is_feasible, qp_cost, shifted_candidate, verified_select.
+- Export in baselines/__init__.py.
+- Test `tests/test_hose_verified.py`.
 
 ## Verifica
-- pytest -q → 54 passed.
+- pytest -q → 58 passed.
 
 ## Commit
-- 3c3e611. Push non riuscito (credenziali).
+- 9bc5aa3. Push non riuscito (credenziali).

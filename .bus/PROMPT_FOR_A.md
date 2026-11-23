@@ -1,1 +1,1 @@
-Revisione richiesta: verificare condense multi-output e guardia CondensedMPC; eseguire pytest.
+Revisione richiesta: verificare Hose verified helpers; eseguire pytest.
