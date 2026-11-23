@@ -1,15 +1,14 @@
-# Report B — H5 singular case (Ciclo 5)
+# Report B — Benchmark suite (Ciclo 6)
 
 ## Implementazione
-- `experiments/h5_singular_case.py`: sostituito stub con CLI completo.
-- Usa `ExactSingularQP`/`solve_exact_singular`, baselines `solve_daqp`/`solve_osqp` warm-started.
-- Output CSV `results/data/h5_singular_case.csv`, figura opzionale.
+- `src/exactmpc/data/benchmark_suite.py`: LEVELS L1..L4, `generate_instance`, `generate_level`.
+- Export in `src/exactmpc/data/__init__.py`.
+- `tests/test_benchmark_suite.py`: 3 test leggeri (L1, 2 istanze).
+- CLI: `python -m exactmpc.data.benchmark_suite --level L1 --instances ...`.
 
 ## Verifica
-- Run `--samples 100 --seed 0`: exit 0, found_exact=75/100, daqp_solved=100, osqp_solved=2.
-- null_diff mean=9.861e-13, frac warm-start sensitive=1.000 → SUPPORT.
-- Determinismo verificato.
-- `pytest -q` → 35 passed.
+- `pytest -q` → 38 passed.
+- CLI L1 2 istanze n_jobs=2 → file npz creato con forme corrette.
 
 ## Commit
-- `804adf8` on main.
+- `28496d8` on main.
