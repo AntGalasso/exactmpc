@@ -1,13 +1,12 @@
-# Report B — H4 safety by construction (revised) (Ciclo 10)
+# Report B — Eval metrics (Ciclo 11)
 
 ## Implementazione
-- `experiments/h4_safety_by_construction.py`: campionamento regione fattibile F (qp_feasible), scale più ampie.
-- Verdetto ora SUPPORT.
+- `src/exactmpc/eval/metrics.py`: aggiunte `contour_error`, `cycle_time`, `limit_violations`.
+- Export in `eval/__init__.py`.
+- `tests/test_eval_metrics.py`: 4 test.
 
 ## Verifica
-- Run `--samples 200 --seed 0`: exit 0, exact_violations=0, naive_violation_rate=0.8150 → SUPPORT.
-- Determinismo verificato.
-- `pytest -q` → 48 passed.
+- `pytest -q` → 52 passed.
 
 ## Commit
-- `981c85e` on main.
+- `c8825a1` on main.
