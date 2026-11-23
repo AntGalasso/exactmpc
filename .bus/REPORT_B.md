@@ -1,12 +1,10 @@
-# Report B — Ciclo 22: PlannerNet
+# Report B — Ciclo 23: Makefile
 
 ## Implementazione
-- `planner/network.py`: PlannerNet numpy MLP bounded.
-- Export.
-- Test.
+- Makefile: test con PYTHONPATH=src; target smoke.
 
 ## Verifica
-- pytest -q → 70 passed.
+- make test passa; make smoke exit 0.
 
 ## Commit
-- bb5a5ad. Push non riuscito (credenziali).
+- cf3f288. Push non riuscito (credenziali).

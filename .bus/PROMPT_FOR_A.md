@@ -1,1 +1,1 @@
-Revisione richiesta: verificare PlannerNet; eseguire pytest.
+Revisione richiesta: verificare Makefile; eseguire make test.
