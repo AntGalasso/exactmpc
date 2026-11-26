@@ -1,0 +1,16 @@
+\begin{table}[t]
+\centering
+\caption{Neural-guided exact optimization: certified scaling. $P$: detector parameters; $\kappa$: inequality constraints; $N$: training samples. Sub-opt.\ is measured, not assumed (KKT certificate, float64). Latency is p50 over the test split.}
+\label{tab:h8_scaling}
+\begin{tabular}{lrrrrrrrr}
+\toprule
+Arch & $P$ & $\kappa$ & $N$ & Top-1 & Top-$K$ & Fallback & Sub-opt. & $t_{50}$ (ms) \\
+\midrule
+resnet & 104K & 20 & 256 & 0.0\% & 7.1\% & 92.9\% & 3.9e-14 & 2.39 \\
+resnet & 1.1M & 20 & 256 & 0.0\% & 7.1\% & 92.9\% & 3.9e-14 & 3.53 \\
+resnet & 1.1M & 20 & 1024 & 1.8\% & 9.6\% & 90.4\% & 3.9e-14 & 3.33 \\
+resnet & 104K & 100 & 256 & 0.0\% & 0.0\% & 100.0\% & 1.1e-13 & 3.01 \\
+resnet & 1.1M & 100 & 256 & 0.0\% & 0.0\% & 100.0\% & 1.1e-13 & 5.15 \\
+\bottomrule
+\end{tabular}
+\end{table}
