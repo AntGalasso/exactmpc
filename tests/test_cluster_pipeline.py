@@ -177,6 +177,38 @@ def test_dry_run_validates_manifests_and_trains_one_epoch(tmp_path):
     assert os.path.exists(report["smoke"]["summary_csv"])
 
 
+def test_jsonl_export_rows_are_prompt_completion_with_exact_indices():
+    inst = {"n": 2, "kappa": 2, "P": np.eye(2), "G": np.eye(2)}
+    row = {"active_idx": np.array([1]), "nu_star": np.array([0.25])}
+    prompt = la._prompt(inst, np.zeros(3), np.array([1.0, 2.0]), np.array([1.0, 1.0]))
+    completion = json.loads(json.dumps(la._completion(row)))
+    assert prompt.startswith("Convex QP")
+    payload = json.loads(prompt.split("\n", 1)[1])
+    assert payload["kappa"] == 2 and len(payload["G"]) == 4
+    assert completion["active_set"] == [1]
+    assert completion["multipliers"] == [0.25] and completion["certified"] is True
+    assert la.MIN_JSONL_ROWS >= 1024
+    assert la.DEFAULT_MODEL == "Qwen/Qwen3.5-2B"
+    assert la.ADAPTION_MODELS == ("Qwen/Qwen3.5-2B", "Qwen/Qwen3.5-4B", "Qwen/Qwen3.5-9B")
+
+
+def test_gpu_sweep_plan_and_torchrun_command():
+    gs = _load_script("run_gpu_sweep")
+    plan = gs.build_plan(archs=["resnet", "ssm"], param_scales=["100K"],
+                         kappas=[20], dataset_sizes=[1000])
+    assert len(plan) == 2
+    assert plan[0]["run_id"] == "tiny-k20-resnet-100K-n1000"
+    cmd = gs.run_command(plan[0], data_dir="data", out_dir="runs/x", gpus=2,
+                         epochs=3, batch_size=8)
+    assert cmd[1:3] == ["-m", "torch.distributed.run"]
+    assert "--nproc_per_node=2" in cmd
+    assert cmd[cmd.index("--arch") + 1] == "resnet"
+    assert cmd[cmd.index("--epochs") + 1] == "3"
+    assert cmd[cmd.index("--out-dir") + 1] == "runs/x"
+    assert gs.main(["--dry-run", "--archs", "resnet", "--kappas", "20",
+                    "--param-scales", "100K", "--dataset-sizes", "1000"]) == 0
+
+
 def test_dry_run_rejects_empty_budget(tmp_path):
     rc = la.main(["--preset", "tiny", "--param-scale", "100K", "--kappa", "20",
                   "--dataset-size", "1000", "--max-credits", "1e-12", "--dry-run",

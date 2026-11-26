@@ -1,46 +1,70 @@
 """Singular Hessian (P >= 0): over-actuated axes, zero input weight (contribution C4).
 
 STATUS: IMPLEMENTED (gate G2). Exact solver by enumeration of active sets for P >= 0,
-with spectral decomposition, minimum-norm selection on the optimal face, and KKT
-certificate. Covered by tests/test_singular.py.
+with a restricted-QP solve per candidate, exact minimum-norm selection on the optimal
+face and a float64 KKT certificate. Covered by tests/test_singular.py and
+experiments/h5_singular_case.py.
 
 Problem:  min 1/2 u'Pu + q'u   s.t.  G u <= h,   P = P' >= 0, G in R^{kappa x n}.
 
-Spectral decomposition P = V Lambda V' with V (n x r) orthonormal basis of range(P),
-Lambda > 0, N (n x (n-r)) orthonormal basis of null(P), P^+ = V Lambda^{-1} V'.
+Why the naive KKT least-squares is not enough
+---------------------------------------------
+With P >= 0 the KKT matrix M_J = [[P, G_J'], [G_J, 0]] is singular (its null space has
+dimension >= n - rank(P) + ...), so the solution of M_J [u; nu_J] = [-q; h_J] is not
+unique and ``lstsq`` returns *a* point of the optimal face, not the minimum-norm one.
+On the ill-conditioned dual-drive instance (P ~ 1e-10, only the first input step bounded)
+that arbitrary point had norm ~1e3 and its stationarity residual (P u) crossed the
+certificate tolerance even though the face itself was flat: the misses came from exactly
+this, a candidate that was optimal in cost but not the minimum-norm representative. H5
+now runs the same singular Hessian on a nondimensionalised plant with every input step
+bounded (see experiments/h5_singular_case.py), where the same rule returns an O(1) point.
 
-For each active set J the KKT system M_J [u; nu_J] = [-q; h_J],
-M_J = [[P, G_J'], [G_J, 0]] is solved in least squares. Consistency, primal and dual
-feasibility are required. Minimum-norm u is selected on the optimal face.
+Solve used here (restricted QP, exact minimum norm)
+---------------------------------------------------
+For a candidate J let u_p be the minimum-norm solution of G_J u = h_J (u_p in
+range(G_J')), and Z an orthonormal basis of null(G_J). Every feasible-on-J point is
+u = u_p + Z t, and the QP restricted to that affine set is
+
+    min_t 1/2 t'(Z'PZ)t + (Z'(P u_p + q))'t   ->   H t = -g,  H = Z'PZ, g = Z'(P u_p + q).
+
+The minimizers are the solutions of H t = -g (no need to invert H): t* is their
+minimum-norm solution, H^+ (-g). Since u_p is orthogonal to range(Z), minimising ||t||
+minimises ||u||, so u* = u_p + Z t* is the minimum-norm point of the optimal face for
+this J. The multipliers come from the normal equations on the active rows,
+
+    nu_J = pinv(G_J')(-(P u* + q)),
+
+and the candidate is accepted only with primal, dual (nu >= 0), stationarity and
+complementarity residuals within tolerance, all computed in float64 on the *original*
+data. If g has a component outside range(H) the restricted QP is unbounded along that
+direction: the candidate is rejected (a genuinely unbounded problem stays unbounded,
+never silently "certified").
 """
 
 from __future__ import annotations
 
-from dataclasses import dataclass
 from itertools import combinations
 
 import numpy as np
 
 from .solver import ExactResult
-from ..interface.feasible_set import qp_feasible
 
 
 def _null_space(M: np.ndarray, rcond: float) -> np.ndarray:
     """Orthonormal basis (columns) of the null space of M."""
     if M.size == 0:
         return np.eye(M.shape[1] if M.ndim == 2 else 0)
-    u, s, vt = np.linalg.svd(M, full_matrices=True)
+    _, s, vt = np.linalg.svd(M, full_matrices=True)
     if s.size == 0 or s[0] == 0:
         return vt.T.copy()
-    threshold = rcond * s[0]
-    rank = int(np.sum(s > threshold))
+    rank = int(np.sum(s > rcond * s[0]))
     return vt[rank:].T.copy()
 
 
 class ExactSingularQP:
-    """Fixed (P, G) with P >= 0; precomputes spectral factors and candidate sets."""
+    """Fixed (P, G) with P >= 0; precomputes spectral factors and per-set factors."""
 
-    def __init__(self, P, G, tol: float = 1e-9, rcond: float = 1e-12, max_active=None):
+    def __init__(self, P, G, tol: float = 1e-10, rcond: float = 1e-12, max_active=None):
         P = 0.5 * (np.asarray(P, float) + np.asarray(P, float).T)
         self.P = P
         self.G = np.asarray(G, float)
@@ -52,109 +76,101 @@ class ExactSingularQP:
             max_active = min(self.kappa, self.n)
         self.max_active = int(max_active)
 
-        # spectral decomposition P = V Lambda V'
+        # spectral decomposition P = V Lambda V' (V: range(P), N: null(P))
         w, V = np.linalg.eigh(P)
-        # sort descending for convenience (not strictly required)
         order = np.argsort(w)[::-1]
-        w = w[order]
-        V = V[:, order]
-        if w.size == 0 or np.max(w) <= 0:
-            pos = np.zeros(w.shape, bool)
-        else:
+        w, V = w[order], V[:, order]
+        if w.size and np.max(w) > 0:
             pos = w > (rcond * float(np.max(w)))
-        # guard: if all zero, pos all False
-        if w.size == 0:
-            pos = np.zeros(0, bool)
-        self.V = V[:, pos]  # n x r
+        else:
+            pos = np.zeros(w.shape, bool)
+        self.V = V[:, pos]
         self.Lambda = w[pos]
         self.r = self.V.shape[1]
-        null_mask = ~pos
-        self.N = V[:, null_mask]  # n x (n-r)
+        self.N = V[:, ~pos]
         if self.r > 0:
             self.Pplus = self.V @ np.diag(1.0 / self.Lambda) @ self.V.T
         else:
             self.Pplus = np.zeros((self.n, self.n))
 
-        # candidate subsets J (as sorted tuples), sizes 0..max_active
+        # candidate subsets J (sorted tuples), sizes 0..max_active
         self._subsets: list[tuple[int, ...]] = []
         for size in range(0, self.max_active + 1):
             for J in combinations(range(self.kappa), size):
                 self._subsets.append(tuple(J))
 
-        # precompute null spaces of M_J (sample independent)
-        self._null_cache: dict[tuple[int, ...], np.ndarray] = {}
+        # per-candidate factorisations (depends only on the fixed G and P)
+        self._prep: dict[tuple[int, ...], dict] = {}
         for J in self._subsets:
-            self._null_cache[J] = self._null_of(J)
+            self._prep[J] = self._prepare(J)
 
+    # ------------------------------------------------------------------ helpers
     @property
     def n_candidates(self) -> int:
         return len(self._subsets)
 
-    def _null_of(self, J):
+    def _prepare(self, J: tuple[int, ...]) -> dict:
+        """Precompute the restricted-QP operators for one active set."""
         s = len(J)
-        GJ = self.G[list(J), :] if s > 0 else np.zeros((0, self.n))
-        # M_J = [[P, GJ'], [GJ, 0]]
-        M = np.block([[self.P, GJ.T],
-                      [GJ, np.zeros((s, s))]]) if s > 0 else self.P.copy()
-        if s == 0:
-            M = self.P.copy()
-        return _null_space(M, self.rcond)
+        GJ = self.G[list(J), :] if s else np.zeros((0, self.n))
+        if s:
+            U, sv, Vt = np.linalg.svd(GJ, full_matrices=True)
+            rank = int(np.sum(sv > self.rcond * sv[0])) if sv.size and sv[0] > 0 else 0
+            Gp = (Vt[:rank].T / sv[:rank]) @ U[:, :rank].T     # n x s (pinv)
+            Z = Vt[rank:].T.copy()                             # n x k, null(GJ)
+        else:
+            Gp = np.zeros((self.n, 0))
+            Z = np.eye(self.n)
+        H = Z.T @ self.P @ Z
+        H = 0.5 * (H + H.T)
+        if H.size:
+            ew, EV = np.linalg.eigh(H)
+            keep = ew > (self.rcond * max(float(np.max(np.abs(ew))), 0.0)) if ew.size else np.zeros(0, bool)
+            Hpinv = (EV[:, keep] / ew[keep]) @ EV[:, keep].T if np.any(keep) else np.zeros_like(H)
+            # projector onto the orthogonal complement of range(H): detects recession
+            Hcomp = np.eye(H.shape[0]) - Hpinv @ H
+        else:
+            Hpinv = np.zeros((0, 0))
+            Hcomp = np.zeros((0, 0))
+        if s:
+            A = GJ.T                                            # n x s
+            Ap = np.linalg.pinv(A, rcond=self.rcond)            # s x n (pinv)
+        else:
+            Ap = np.zeros((0, self.n))
+        return {"GJ": GJ, "Gp": Gp, "Z": Z, "Hpinv": Hpinv, "Hcomp": Hcomp, "Ap": Ap}
 
     def _solve_subset(self, J, q, h):
-        """Return per-sample u (n,B), nu (s,B) in original units for consistent samples; validity mask.
+        """Restricted-QP solution for every column of q, h.
 
-        q: (n,B), h: (kappa,B).
+        Returns u (n, B), nu (s, B), and boolean masks: ``consistent`` (the equality
+        system and the restricted stationarity are solvable) and ``bounded`` (no
+        recession direction of the restricted QP).
         """
-        B = q.shape[1]
+        pr = self._prep[J]
         s = len(J)
-        GJ = self.G[list(J), :] if s > 0 else np.zeros((0, self.n))
-        # M_J
-        if s > 0:
-            M = np.block([[self.P, GJ.T],
-                          [GJ, np.zeros((s, s))]])
+        B = q.shape[1]
+        GJ, Gp, Z, Hpinv, Hcomp, Ap = (pr["GJ"], pr["Gp"], pr["Z"], pr["Hpinv"],
+                                       pr["Hcomp"], pr["Ap"])
+        hJ = h[list(J), :] if s else np.zeros((0, B))
+        u_p = Gp @ hJ                                  # n x B
+        if s:
+            eq = GJ @ u_p - hJ
+            eq_norm = np.linalg.norm(eq, axis=0) / (1.0 + np.linalg.norm(hJ, axis=0))
+            consistent = eq_norm <= max(self.tol, 1e-12)
         else:
-            M = self.P.copy()
-        # RHS b = [-q; h_J]
-        if s > 0:
-            Bmat = np.vstack([-q, h[list(J), :]])  # (n+s, B)
-        else:
-            Bmat = -q.copy()  # (n, B)
-        # lstsq
-        X0, *_ = np.linalg.lstsq(M, Bmat, rcond=self.rcond)
-        # one step of iterative refinement for accuracy on ill-conditioned KKT systems
-        R = M @ X0 - Bmat
-        dX, *_ = np.linalg.lstsq(M, R, rcond=self.rcond)
-        X0 = X0 - dX
-        R = M @ X0 - Bmat
-        resnorm = np.linalg.norm(R, axis=0)
-        bnorm = np.linalg.norm(Bmat, axis=0)
-        consistent = resnorm / (1.0 + bnorm) <= 1e-8
+            consistent = np.ones(B, bool)
 
-        Z = self._null_cache[J]  # (n+s, z)
-        # per-sample min-norm selection
-        u_out = np.full((self.n, B), np.nan)
-        nu_out = np.zeros((s, B))  # for J entries; caller maps to full
-        # we return nu for this subset's rows only
-        valid = np.zeros(B, bool)
-        # precompute Z_u = Z[:n, :]
-        Zu = Z[:self.n, :] if Z.shape[0] >= self.n else Z
-        for b in range(B):
-            if not consistent[b]:
-                continue
-            x0 = X0[:, b].copy()
-            if Z.shape[1] > 0 and Zu.shape[1] > 0:
-                t, *_ = np.linalg.lstsq(Zu, -x0[:self.n], rcond=self.rcond)
-                x = x0 + Z @ t
-            else:
-                x = x0
-            u_b = x[:self.n]
-            nu_b = x[self.n:] if s > 0 else np.zeros(0)
-            u_out[:, b] = u_b
-            if s > 0:
-                nu_out[:, b] = nu_b
-            valid[b] = True
-        return u_out, nu_out, valid, consistent
+        grad = self.P @ u_p + q                        # n x B
+        g = Z.T @ grad                                 # k x B
+        rec = np.linalg.norm(Hcomp @ g, axis=0) / (1.0 + np.linalg.norm(g, axis=0))
+        bounded = rec <= max(self.tol, 1e-12)
 
+        t = -(Hpinv @ g)
+        u = u_p + Z @ t
+        nu = -(Ap @ (self.P @ u + q)) if s else np.zeros((0, B))
+        return u, nu, consistent & bounded, consistent, bounded
+
+    # -------------------------------------------------------------------- solve
     def solve(self, q, h) -> ExactResult:
         q = np.asarray(q, float)
         h = np.asarray(h, float)
@@ -168,157 +184,84 @@ class ExactSingularQP:
         tol = self.tol
         k = self.kappa
 
-        # best tracking
         best_price = np.full(B, np.inf)
         best_norm = np.full(B, np.inf)
         best_u = np.full((self.n, B), np.nan)
-        best_nu_full = np.zeros((k, B))  # original rows, filled for found
-        best_J = [None] * B
+        best_nu = np.zeros((k, B))
+        best_J: list[tuple[int, ...] | None] = [None] * B
         found = np.zeros(B, bool)
 
         V_unc = -0.5 * np.einsum("ib,ij,jb->b", q, self.Pplus, q)
 
-        # enumerate candidates in order: size asc, then lex
         for J in self._subsets:
-            u_cand, nu_cand_sub, valid_mask, consistent_mask = self._solve_subset(J, q, h)
-            # map nu subset to full
-            # compute primal feasibility per sample
-            # slack = G @ u - h
-            # for invalid (nan) handle
-            # compute price for all samples
-            price_arr = np.full(B, np.nan)
-            # stationarity etc not needed for validity? compute pv, dv
-            pv_arr = np.full(B, np.nan)
-            dv_arr = np.full(B, np.nan)
-            stat_arr = np.full(B, np.nan)
-            for b in range(B):
-                if not (valid_mask[b] and consistent_mask[b]):
-                    continue
-                ub = u_cand[:, b]
-                if np.any(np.isnan(ub)):
-                    continue
-                # Project onto range(P) when feasible, to remove null(P) components
-                # (minimum-norm on the optimal face) without changing P u.
-                if self.r > 0:
-                    ub_proj = self.V @ (self.V.T @ ub)
-                    slack_proj = self.G @ ub_proj - h[:, b]
-                    pv_proj = max(0.0, float(np.max(slack_proj))) if k > 0 else 0.0
-                    delta = ub - ub_proj
-                    GJ = self.G[list(J), :] if len(J) > 0 else np.zeros((0, self.n))
-                    free_delta = (GJ.shape[0] == 0) or (np.linalg.norm(GJ @ delta) <= 1e-6 * (1.0 + np.linalg.norm(delta)))
-                    if pv_proj <= tol + 1e-7 and free_delta:
-                        ub = ub_proj
-                        u_cand[:, b] = ub
-                # primal violation
-                slack_b = self.G @ ub - h[:, b]
-                pv = float(np.max(slack_b)) if k > 0 else 0.0
-                pv = max(0.0, pv)
-                pv_arr[b] = pv
-                # nu full for this candidate
-                nu_full_b = np.zeros(k)
-                if len(J) > 0:
-                    nu_full_b[list(J)] = nu_cand_sub[:, b]
-                # remap? already original since M uses original G
-                dv = float(np.max(np.concatenate(([0.0], -nu_full_b)))) if k > 0 else 0.0
-                # min nu
-                if k > 0:
-                    dv = max(0.0, -float(np.min(nu_full_b)))
-                else:
-                    dv = 0.0
-                dv_arr[b] = dv
-                # stationarity
-                stat = float(np.max(np.abs(self.P @ ub + q[:, b] + self.G.T @ nu_full_b))) if self.n > 0 else 0.0
-                stat_arr[b] = stat
-                # price
-                Vb = 0.5 * (ub @ self.P @ ub) + q[:, b] @ ub
-                price_arr[b] = Vb - V_unc[b]
+            u_c, nu_sub, ok, _cons, _bounded = self._solve_subset(J, q, h)
+            if not np.any(ok):
+                continue
+            slack = self.G @ u_c - h                     # k x B
+            pv = np.maximum(0.0, slack.max(axis=0)) if k else np.zeros(B)
+            nu_full = np.zeros((k, B))
+            if J:
+                nu_full[list(J), :] = nu_sub
+            dv = np.maximum(0.0, -nu_full.min(axis=0)) if k else np.zeros(B)
+            stat = np.max(np.abs(self.P @ u_c + q + self.G.T @ nu_full), axis=0)
+            comp = np.max(np.abs(nu_full * slack), axis=0) if k else np.zeros(B)
+            V = 0.5 * np.einsum("ib,ij,jb->b", u_c, self.P, u_c) + np.einsum("ib,ib->b", q, u_c)
+            price = V - V_unc
+            norms = np.linalg.norm(u_c, axis=0)
 
-            # validity: consistent & primal feasible & dual feasible & stationarity
-            for b in range(B):
-                if not (valid_mask[b] and consistent_mask[b]):
-                    continue
-                if np.isnan(price_arr[b]):
-                    continue
-                if pv_arr[b] > tol + 1e-15:
-                    continue
-                if dv_arr[b] > tol + 1e-15:
-                    continue
-                if stat_arr[b] > 1e-8 + 1e-12:
-                    continue
-                # candidate valid
+            valid = (ok & np.isfinite(price) & (pv <= tol) & (dv <= tol)
+                     & (stat <= tol) & (comp <= tol))
+            if not np.any(valid):
+                continue
+            for b in np.flatnonzero(valid):
                 better = False
                 if not found[b]:
                     better = True
-                else:
-                    if price_arr[b] < best_price[b] - 1e-12:
-                        better = True
-                    elif abs(price_arr[b] - best_price[b]) <= 1e-9:
-                        nrm = float(np.linalg.norm(u_cand[:, b]))
-                        if nrm < best_norm[b] - 1e-12:
-                            better = True
-                        elif abs(nrm - best_norm[b]) <= 1e-12:
-                            if best_J[b] is None or J < best_J[b]:
-                                better = True
+                elif price[b] < best_price[b] - 1e-12:
+                    better = True
+                elif abs(price[b] - best_price[b]) <= 1e-9 and norms[b] < best_norm[b] - 1e-12:
+                    better = True
+                elif (abs(price[b] - best_price[b]) <= 1e-9
+                      and abs(norms[b] - best_norm[b]) <= 1e-12
+                      and (best_J[b] is None or J < best_J[b])):
+                    better = True
                 if better:
                     found[b] = True
-                    best_price[b] = price_arr[b]
-                    best_norm[b] = float(np.linalg.norm(u_cand[:, b]))
-                    best_u[:, b] = u_cand[:, b]
-                    nu_full_b = np.zeros(k)
-                    if len(J) > 0:
-                        nu_full_b[list(J)] = nu_cand_sub[:, b]
-                    best_nu_full[:, b] = nu_full_b
+                    best_price[b] = price[b]
+                    best_norm[b] = norms[b]
+                    best_u[:, b] = u_c[:, b]
+                    best_nu[:, b] = nu_full[:, b]
                     best_J[b] = J
 
-        # Build u, nu with nan for not found
         u = best_u.copy()
-        nu = best_nu_full.copy()
+        nu = best_nu.copy()
         u[:, ~found] = np.nan
         nu[:, ~found] = np.nan
-
         price = np.where(found, best_price, np.nan)
 
-        # certificates
-        slack = self.G @ np.nan_to_num(u) - h  # but for nan u, nan_to_num 0 -> garbage; handle
-        # compute slack properly with nan propagation
-        with np.errstate(invalid="ignore"):
-            slack = self.G @ u - h
+        slack = self.G @ u - h if k else np.zeros((0, B))
         pv = np.full(B, np.nan)
         dv = np.full(B, np.nan)
         comp = np.full(B, np.nan)
         stat = np.full(B, np.nan)
         gap = np.full(B, np.nan)
-        for b in range(B):
-            if not found[b]:
-                continue
-            ub = u[:, b]
-            nub = nu[:, b]
+        for b in np.flatnonzero(found):
+            ub, nub = u[:, b], nu[:, b]
             sl = self.G @ ub - h[:, b]
-            pv[b] = max(0.0, float(np.max(sl))) if k > 0 else 0.0
-            dv[b] = max(0.0, float(-np.min(nub))) if k > 0 else 0.0
-            comp[b] = float(np.max(np.abs(nub * sl))) if k > 0 else 0.0
+            pv[b] = max(0.0, float(np.max(sl))) if k else 0.0
+            dv[b] = max(0.0, float(-np.min(nub))) if k else 0.0
+            comp[b] = float(np.max(np.abs(nub * sl))) if k else 0.0
             stat[b] = float(np.max(np.abs(self.P @ ub + q[:, b] + self.G.T @ nub)))
             Vb = 0.5 * (ub @ self.P @ ub) + q[:, b] @ ub
-            # gap
-            w = self.N.T @ (q[:, b] + self.G.T @ nub)
-            if np.linalg.norm(w) > 1e-8:
-                gap[b] = np.nan
-            else:
-                gnu = q[:, b] + self.G.T @ nub
-                # (q+G'nu) = -P u at a KKT point, so (q+G'nu)' P+ (q+G'nu) = u' P u
-                A = float(ub @ self.P @ ub)
-                dual_val = -h[:, b] @ nub - 0.5 * A
-                gap[b] = abs(Vb - dual_val) / max(1.0, abs(Vb))
-
-        active = np.nan_to_num(nu) > 0
-
-        # infeasibility: if not found but polyhedron nonempty, still found=False (convention).
-        # (No change needed.)
+            gnu = q[:, b] + self.G.T @ nub
+            # weak duality: Vb >= -h'nu - 1/2 (q+G'nu)' P+ (q+G'nu) for every feasible nu
+            dual_val = -h[:, b] @ nub - 0.5 * float(gnu @ self.Pplus @ gnu)
+            gap[b] = abs(Vb - dual_val) / max(1.0, abs(Vb))
 
         return ExactResult(
             u=u,
             nu=nu,
-            active=active,
+            active=np.nan_to_num(nu) > 0,
             price=price,
             found=found,
             primal_violation=pv,
@@ -330,6 +273,7 @@ class ExactSingularQP:
         )
 
 
-def solve_exact_singular(P, q, G, h, tol: float = 1e-9, rcond: float = 1e-12, max_active=None) -> ExactResult:
+def solve_exact_singular(P, q, G, h, tol: float = 1e-10, rcond: float = 1e-12,
+                         max_active=None) -> ExactResult:
     qp = ExactSingularQP(P, G, tol=tol, rcond=rcond, max_active=max_active)
     return qp.solve(q, h)

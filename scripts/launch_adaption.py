@@ -1,29 +1,45 @@
-"""Adaption Lab launcher: job manifests, scaling-law sweeps, credit budgets, dry runs.
+"""Adaption Lab launcher: certified JSONL export, real AutoScientist runs, credits.
 
-STATUS: IMPLEMENTED (dry-run and sweep are exercised by tests/test_cluster_pipeline.py;
-the HTTP submission path needs a real API key and endpoint and is reported honestly when
-it fails).
+Two distinct workloads, deliberately not mixed
+----------------------------------------------
+1. **AutoScientist** (this file, via the official ``adaption`` SDK, v0.19.0): our
+   certified QP samples are exported as JSONL and uploaded as a raw instruction
+   dataset with ``client.datasets.upload_file(..., processing_mode="raw",
+   column_mapping={"prompt": "prompt", "completion": "completion"})``; once the
+   dataset finishes processing, one run per model is started with
+   ``client.autoscientist.create(dataset_id=..., model=..., data_format="instruction")``
+   and polled with ``client.autoscientist.get`` / ``wait_for_completion``.
+   Default model: ``Qwen/Qwen3.5-2B``; ``--model-grid`` launches the scaling grid
+   ``Qwen/Qwen3.5-2B``, ``Qwen/Qwen3.5-4B``, ``Qwen/Qwen3.5-9B``.
+   No URL is hand-written here: every call is the SDK method, so paths and payloads
+   come from the installed client.
+2. **Custom PyTorch detector sweep** (``scripts/run_gpu_sweep.py``): real torchrun
+   training of ResNet / Transformer / SSM through ``scripts/train_cluster.py`` on any
+   local or cloud GPU box. No HTTP.
 
-    # single job, no API calls
-    python scripts/launch_adaption.py --preset large --arch resnet --param-scale 10M \
-        --kappa 500 --dataset-size 100000 --gpus 8 --dry-run
+Commands
+--------
+    # 1) export >= 1024 certified samples with the exact active sets J*
+    python scripts/launch_adaption.py --export-jsonl --min-rows 1024
 
-    # scaling-law grid, budget capped
+    # 2) local manifest / credit plan, no API calls
     python scripts/launch_adaption.py --sweep --max-credits 500 --dry-run
 
-    # submit (needs ADAPTION_API_KEY)
-    ADAPTION_API_KEY=... python scripts/launch_adaption.py --sweep --max-credits 500
+    # 3) real AutoScientist run (needs ADAPTION_API_KEY)
+    python scripts/launch_adaption.py --jsonl results/data/adaption/ngeo_qp.jsonl
+
+    # 4) real scaling grid 2B / 4B / 9B
+    python scripts/launch_adaption.py --model-grid --wait
 
 Cost model (documented, deterministic -- an estimate, not a measurement)
 ------------------------------------------------------------------------
     FLOPs(job)   = dataset_size * epochs * 6 * kappa * params
-                   6 = 3 fwd + 3 bwd multiply-accumulates per parameter per constraint
-    gpu_seconds  = FLOPs(job) / GPU_FLOPS            (GPU_FLOPS: effective bf16 throughput)
+    gpu_seconds  = FLOPs(job) / GPU_FLOPS
     data_seconds = dataset_size * label_us_per_sample
     credits      = gpu_hours * credits_per_gpu_hour + data_hours * CPU_HOUR_FRACTION * rate
 
 ``--credits-per-gpu-hour`` defaults to 10.0 and ``--gpu-flops`` to 1e14 (documented
-reference constants, override them with the rates of your Adaption Lab contract).
+constants: override them with the rates of your Adaption Lab contract).
 """
 
 from __future__ import annotations
@@ -41,19 +57,23 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, os.path.join(ROOT, "src"))
 
-from exactmpc.data.dataset_builder import PRESETS, build_dataset  # noqa: E402
+from exactmpc.data.dataset_builder import PRESETS, ShardedQPDataset, build_dataset  # noqa: E402
 
 PARAM_SCALES = ("100K", "1M", "10M", "50M")
 KAPPAS = (20, 100, 500, 2000, 5000)
 DATASET_SIZES = (10_000, 100_000, 1_000_000)
 ARCHS = ("resnet", "transformer", "ssm")
 
+DEFAULT_MODEL = "Qwen/Qwen3.5-2B"
+ADAPTION_MODELS = ("Qwen/Qwen3.5-2B", "Qwen/Qwen3.5-4B", "Qwen/Qwen3.5-9B")
+MIN_JSONL_ROWS = 1024
+DEFAULT_JSONL = os.path.join("results", "data", "adaption", "ngeo_qp.jsonl")
+
 GPU_FLOPS = 1e14
 CREDITS_PER_GPU_HOUR = 10.0
 CPU_HOUR_FRACTION = 0.05
 DEFAULT_LABEL_US_PER_SAMPLE = 200.0
 DEFAULT_EPOCHS = 20
-DEFAULT_ENDPOINT = "https://api.adaption.ai/v1/jobs"
 
 PARAM_COUNT = {"100K": 1e5, "1M": 1e6, "10M": 1e7, "50M": 5e7}
 
@@ -140,8 +160,7 @@ def sweep_grid(*, param_scales=PARAM_SCALES, kappas=KAPPAS,
 
 
 def _preset_for_kappa(kappa: int) -> str:
-    ranked = sorted(PRESETS.items(), key=lambda kv: abs(kv[1]["kappa"] - int(kappa)))
-    return ranked[0][0]
+    return sorted(PRESETS.items(), key=lambda kv: abs(kv[1]["kappa"] - int(kappa)))[0][0]
 
 
 def _variant_for(*, params: str) -> str:
@@ -171,6 +190,7 @@ def validate_environment(*, build_missing: bool = False) -> dict:
     out["checks"]["torch"] = importlib.util.find_spec("torch") is not None
     out["checks"]["numpy"] = importlib.util.find_spec("numpy") is not None
     out["checks"]["scipy"] = importlib.util.find_spec("scipy") is not None
+    out["checks"]["adaption"] = importlib.util.find_spec("adaption") is not None
     out["api_key"] = bool(os.environ.get("ADAPTION_API_KEY"))
     if out["checks"]["torch"]:
         import torch
@@ -178,6 +198,152 @@ def validate_environment(*, build_missing: bool = False) -> dict:
         out["devices"] = torch.cuda.device_count()
         out["cuda"] = bool(torch.cuda.is_available())
         out["torch"] = torch.__version__
+    if out["checks"]["adaption"]:
+        import adaption
+
+        out["adaption"] = getattr(adaption, "__version__", "?")
+    return out
+
+
+# --------------------------------------------------------------------------------------
+# Certified JSONL export (prompt / completion with the exact active set)
+# --------------------------------------------------------------------------------------
+def _completion(row: dict) -> dict:
+    J = [int(i) for i in row["active_idx"]]
+    return {
+        "active_set": J,
+        "multipliers": [float(v) for v in row["nu_star"][: len(J)]],
+        "certified": True,
+    }
+
+
+def _prompt(inst: dict, theta, q, h) -> str:
+    payload = {
+        "n": int(inst["n"]),
+        "kappa": int(inst["kappa"]),
+        "P": [float(v) for v in np.asarray(inst["P"]).ravel()],
+        "q": [float(v) for v in np.asarray(q).ravel()],
+        "G": [float(v) for v in np.asarray(inst["G"]).ravel()],
+        "h": [float(v) for v in np.asarray(h).ravel()],
+    }
+    return (
+        "Convex QP: minimise 0.5 u^T P u + q^T u subject to G u <= h, with P = P^T >= 0 "
+        "(possibly singular). P is row-major n x n, G is row-major kappa x n. "
+        "Return the exact optimal active set: the indices of the constraints that hold "
+        "with equality at the optimum, with their nonnegative multipliers.\n"
+        + json.dumps(payload, separators=(",", ":"))
+    )
+
+
+def export_certified_jsonl(*, out_path: str = DEFAULT_JSONL, preset: str = "tiny",
+                           rows: int = MIN_JSONL_ROWS, variant: str = "pd",
+                           data_dir: str | None = None, seed: int = 0,
+                           n_jobs: int = 1, shard_size: int = 256,
+                           overwrite: bool = False) -> dict:
+    """Write certified QP samples as JSONL ``{"prompt": ..., "completion": ...}``.
+
+    Rows come from ``dataset_builder.build_dataset`` (exact labels produced by the
+    zero-trust reference solve); only samples whose KKT certificate passed are
+    exported. At least ``MIN_JSONL_ROWS`` rows are always produced.
+    """
+    rows = max(int(rows), MIN_JSONL_ROWS)
+    data_dir = data_dir or os.path.join("results", "data", "adaption_export",
+                                        f"{preset}_{variant}")
+    os.makedirs(os.path.dirname(os.fspath(out_path)) or ".", exist_ok=True)
+
+    need_build = overwrite
+    if not need_build:
+        manifest_path = os.path.join(data_dir, "manifest.json")
+        if not os.path.exists(manifest_path):
+            need_build = True
+        else:
+            with open(manifest_path, encoding="utf-8") as fh:
+                man = json.load(fh)
+            have = int(man["splits"].get("train", {}).get("samples", 0))
+            need_build = have < rows
+    if need_build:
+        build_dataset(preset, rows, variant=variant, out_dir=data_dir, seed=seed,
+                      shard_size=shard_size, n_jobs=n_jobs, splits=("train",),
+                      overwrite=True)
+
+    written = skipped = 0
+    with ShardedQPDataset(data_dir, "train") as ds:
+        inst = ds.instance
+        Qth, Hth, h0 = inst["Qth"], inst["Hth"], inst["h0"]
+        with open(out_path, "w", encoding="utf-8") as fh:
+            for i in range(len(ds)):
+                if written >= rows:
+                    break
+                row = ds[i]
+                if not row["certified"]:
+                    skipped += 1
+                    continue
+                theta = row["theta"]
+                q = Qth @ theta
+                h = h0 + Hth @ theta
+                fh.write(json.dumps({"prompt": _prompt(inst, theta, q, h),
+                                     "completion": json.dumps(_completion(row))},
+                                    ensure_ascii=False) + "\n")
+                written += 1
+    if written < rows:
+        raise RuntimeError(
+            f"only {written} certified samples available in {data_dir} "
+            f"({skipped} uncertified); rebuild with a larger --min-rows")
+    info = {"path": os.fspath(out_path), "rows": written, "skipped": skipped,
+            "preset": preset, "variant": variant, "data_dir": data_dir,
+            "bytes": os.path.getsize(out_path)}
+    return info
+
+
+# --------------------------------------------------------------------------------------
+# Adaption SDK: upload the dataset, launch AutoScientist, poll
+# --------------------------------------------------------------------------------------
+def _client(api_key: str):
+    """Build the official SDK client; raises a clear error if it is unavailable."""
+    try:
+        from adaption import Adaption
+    except ImportError as exc:  # pragma: no cover - depends on the environment
+        raise RuntimeError(
+            "the official 'adaption' SDK is not installed; install adaption==0.19.0") from exc
+    return Adaption(api_key=api_key)
+
+
+def upload_dataset(client, path: str, *, name: str | None = None,
+                   timeout: float = 3600.0) -> dict:
+    """Upload a JSONL as a raw instruction dataset and wait for processing."""
+    name = name or os.path.splitext(os.path.basename(path))[0]
+    created = client.datasets.upload_file(
+        path, name=name, processing_mode="raw",
+        column_mapping={"prompt": "prompt", "completion": "completion"})
+    dataset_id = created.dataset_id
+    status = client.datasets.wait_for_completion(dataset_id, timeout=timeout)
+    return {"dataset_id": dataset_id, "status": status.status,
+            "row_count": getattr(status, "row_count", None),
+            "error": getattr(getattr(status, "error_data", None), "message", None)}
+
+
+def launch_autoscientist(client, dataset_id: str, *, model: str = DEFAULT_MODEL,
+                         name: str | None = None, max_iterations: float | None = None,
+                         target_win_rate: float | None = None,
+                         wait: bool = False, timeout: float = 14400.0) -> dict:
+    """Start one real AutoScientist run on an uploaded dataset."""
+    kwargs = {}
+    if max_iterations is not None:
+        kwargs["max_iterations"] = max_iterations
+    if target_win_rate is not None:
+        kwargs["target_win_rate"] = target_win_rate
+    if name:
+        kwargs["idempotency_key"] = name
+    run = client.autoscientist.create(
+        dataset_id=dataset_id, model=model, data_format="instruction",
+        column_mapping={"prompt": "prompt", "completion": "completion"}, **kwargs)
+    out = {"experiment_id": run.id, "status": run.status, "model": run.model,
+           "dataset_id": dataset_id}
+    if wait:
+        final = client.autoscientist.wait_for_completion(run.id, timeout=timeout)
+        out.update(status=final.status, best_win_rate=getattr(final, "best_win_rate", None),
+                   download_available=getattr(final, "download_available", None),
+                   error=getattr(final, "error", None))
     return out
 
 
@@ -219,32 +385,41 @@ def smoke_run(job: dict, *, out_dir: str, param_scale: str = "100K",
 
 
 # --------------------------------------------------------------------------------------
-# Submission (real HTTP; requires keys)
+# Submission (real SDK; requires a key)
 # --------------------------------------------------------------------------------------
-def submit_job(job: dict, *, endpoint: str = DEFAULT_ENDPOINT,
-               api_key: str | None = None, timeout: float = 30.0) -> dict:
-    """POST the job manifest to the Adaption Lab API.
+def submit_job(job: dict, *, api_key: str | None = None, jsonl_path: str | None = None,
+               model: str = DEFAULT_MODEL, wait: bool = False,
+               timeout: float = 14400.0) -> dict:
+    """Upload the certified dataset and launch one AutoScientist run.
 
-    Never fabricates a job id: any transport or HTTP error is returned as a failure.
+    Never fabricates ids: any missing key, missing SDK or transport error is returned
+    as a failure with the exception type and message.
     """
-    import urllib.error
-    import urllib.request
-
     api_key = api_key or os.environ.get("ADAPTION_API_KEY")
     if not api_key:
         return {"ok": False, "error": "ADAPTION_API_KEY is not set; run with --dry-run "
                                      "or export the key before submitting"}
-    payload = json.dumps({k: v for k, v in job.items() if k != "estimate"}).encode("utf-8")
-    req = urllib.request.Request(endpoint, data=payload, method="POST",
-                                headers={"Content-Type": "application/json",
-                                         "Authorization": f"Bearer {api_key}"})
+    path = jsonl_path or DEFAULT_JSONL
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
-            body = resp.read().decode("utf-8", errors="replace")
-            return {"ok": 200 <= resp.status < 300, "status": resp.status, "body": body}
-    except urllib.error.HTTPError as exc:  # pragma: no cover - needs a live endpoint
-        return {"ok": False, "status": exc.code, "error": exc.reason}
-    except Exception as exc:  # pragma: no cover - network dependent
+        if not os.path.exists(path):
+            export_certified_jsonl(out_path=path, preset="tiny",
+                                   variant=job.get("variant", "pd"))
+        client = _client(api_key)
+        try:
+            uploaded = upload_dataset(client, path, name=job["run_id"])
+            if uploaded["status"] not in ("succeeded", "awaiting_input"):
+                return {"ok": False, "error": f"dataset {uploaded['dataset_id']} ended in "
+                                             f"status {uploaded['status']!r}: "
+                                             f"{uploaded.get('error')}",
+                        "dataset_id": uploaded["dataset_id"]}
+            run = launch_autoscientist(client, uploaded["dataset_id"], model=model,
+                                       name=job["run_id"], wait=wait, timeout=timeout)
+        finally:
+            close = getattr(client, "close", None)
+            if callable(close):
+                close()
+        return {"ok": True, "dataset_id": uploaded["dataset_id"], **run}
+    except Exception as exc:  # pragma: no cover - network/credentials dependent
         return {"ok": False, "error": f"{type(exc).__name__}: {exc}"}
 
 
@@ -268,16 +443,56 @@ def build_arg_parser() -> argparse.ArgumentParser:
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--data-root", default="results/data/ngeo_sweep")
     ap.add_argument("--out-dir", default="results/runs/adaption")
-    ap.add_argument("--api-endpoint", default=DEFAULT_ENDPOINT)
     ap.add_argument("--smoke-scale", default="100K", choices=PARAM_SCALES)
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--json-out", default=None)
+    # Adaption SDK workflow
+    ap.add_argument("--model", default=DEFAULT_MODEL)
+    ap.add_argument("--model-grid", action="store_true",
+                    help=f"run the scaling grid {ADAPTION_MODELS}")
+    ap.add_argument("--jsonl", default=DEFAULT_JSONL)
+    ap.add_argument("--export-preset", default="tiny", choices=list(PRESETS),
+                    help="preset used for the JSONL export (default tiny: compact prompts)")
+    ap.add_argument("--min-rows", type=int, default=MIN_JSONL_ROWS)
+    ap.add_argument("--export-jsonl", action="store_true")
+    ap.add_argument("--wait", action="store_true")
+    ap.add_argument("--check-sdk", action="store_true")
     return ap
 
 
 def main(argv=None) -> int:
     args = build_arg_parser().parse_args(argv)
     os.makedirs(args.out_dir, exist_ok=True)
+    models = list(ADAPTION_MODELS) if args.model_grid else [args.model]
+
+    if args.export_jsonl:
+        info = export_certified_jsonl(out_path=args.jsonl, preset=args.export_preset,
+                                      rows=args.min_rows, variant=args.variant,
+                                      seed=args.seed)
+        print(f"exported {info['rows']} certified samples ({info['bytes'] / 1e6:.2f} MB) "
+              f"-> {info['path']}")
+        print(f"  skipped {info['skipped']} uncertified rows")
+        return 0
+
+    if args.check_sdk:
+        env = validate_environment()
+        print(f"adaption SDK: {'installed ' + env.get('adaption', '') if env['checks']['adaption'] else 'missing'}")
+        print(f"ADAPTION_API_KEY: {'set' if env['api_key'] else 'not set'}")
+        if not env["api_key"]:
+            print("error: set ADAPTION_API_KEY to query the SDK", file=sys.stderr)
+            return 2
+        try:
+            client = _client(os.environ["ADAPTION_API_KEY"])
+            try:
+                resp = client.autoscientist.list_models()
+                data = getattr(resp, "data", resp)
+                print("models:", json.dumps([getattr(m, "id", str(m)) for m in data]))
+            finally:
+                client.close()
+        except Exception as exc:  # pragma: no cover - network dependent
+            print(f"error: {type(exc).__name__}: {exc}", file=sys.stderr)
+            return 1
+        return 0
 
     if args.sweep:
         jobs = sweep_grid(arch=args.arch, gpus=args.gpus, data_root=args.data_root,
@@ -305,13 +520,15 @@ def main(argv=None) -> int:
     manifests_path = os.path.join(args.out_dir, "job_manifests.json")
     with open(manifests_path, "w", encoding="utf-8") as fh:
         json.dump({"jobs": accepted, "skipped": skipped,
-                   "total_credits": total, "max_credits": args.max_credits}, fh, indent=2)
+                   "total_credits": total, "max_credits": args.max_credits,
+                   "models": models, "jsonl": args.jsonl}, fh, indent=2)
     print(f"manifests: {manifests_path}")
 
     if args.dry_run:
         env = validate_environment()
         print(f"environment: python={env['python']} torch={env.get('torch', 'missing')} "
               f"cuda={env.get('cuda', False)} gpus={env.get('devices', 0)} "
+              f"adaption={env.get('adaption', 'missing')} "
               f"ADAPTION_API_KEY={'set' if env['api_key'] else 'not set'}")
         missing = [k for k, ok in env["checks"].items() if not ok]
         if missing:
@@ -336,7 +553,8 @@ def main(argv=None) -> int:
               f"val_f1={summary.get('val_f1')} zt_topk={summary.get('zt_topk_hit_rate')}")
         if args.json_out:
             with open(args.json_out, "w", encoding="utf-8") as fh:
-                json.dump({"jobs": accepted, "smoke": result, "environment": env}, fh, indent=2)
+                json.dump({"jobs": accepted, "smoke": result, "environment": env,
+                           "models": models}, fh, indent=2)
         print("dry run OK: manifests validated, environment checked, no credits spent")
         return 0
 
@@ -345,12 +563,27 @@ def main(argv=None) -> int:
         print("error: ADAPTION_API_KEY is not set. Export it, or use --dry-run.",
               file=sys.stderr)
         return 2
-    failures = 0
+
+    # Single real submission path: one certified dataset + one AutoScientist run per model.
+    path = args.jsonl
+    if not os.path.exists(path):
+        info = export_certified_jsonl(out_path=path, preset=args.export_preset,
+                                      rows=args.min_rows, variant=args.variant,
+                                      seed=args.seed)
+        print(f"exported {info['rows']} certified samples -> {info['path']}")
+    receipts, failures = [], 0
     for job in accepted:
-        res = submit_job(job, endpoint=args.api_endpoint, api_key=api_key)
-        status = "submitted" if res.get("ok") else f"failed: {res.get('error')}"
-        print(f"  {job['run_id']}: {status}")
-        failures += 0 if res.get("ok") else 1
+        for model in models:
+            res = submit_job(job, api_key=api_key, jsonl_path=path, model=model,
+                             wait=args.wait)
+            status = "submitted" if res.get("ok") else f"failed: {res.get('error')}"
+            print(f"  {job['run_id']} [{model}]: {status}")
+            receipts.append({"job": job["run_id"], "model": model, **res})
+            failures += 0 if res.get("ok") else 1
+    receipt_path = os.path.join(args.out_dir, "adaption_receipts.json")
+    with open(receipt_path, "w", encoding="utf-8") as fh:
+        json.dump(receipts, fh, indent=2)
+    print(f"receipts: {receipt_path}")
     return 0 if failures == 0 else 1
 
 

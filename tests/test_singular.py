@@ -134,6 +134,38 @@ def test_singular_dual_drive():
     assert checked >= 5
 
 
+def test_singular_dual_drive_returns_minimum_norm_not_kkt_point():
+    """Regression for H5: the restricted-QP solve must return the min-norm point.
+
+    P has eigenvalues ~1e-10 and only the first input step is bounded, so the KKT
+    solution set is unbounded while the cost is finite: the naive KKT least-squares
+    returned a norm ~1e3 point whose (P u) term broke the 1e-10 certificate.
+    """
+    from exactmpc.baselines import solve_daqp
+
+    plant = dual_drive()
+    f = 4
+    mpc = CondensedMPC(plant, f, w4=1.0, w3=0.0,
+                       limits=Limits(u_max=1.0, u_steps=(0,), z_hi=0.5, z_steps=(4,)))
+    rng = np.random.default_rng(0)
+    x = rng.standard_normal((plant.nx, 8)) * 1e-2
+    r = rng.standard_normal((f, 8)) * 1e-2
+    q, h = mpc.qh(mpc.theta(x, r))
+    res = ExactSingularQP(mpc.P, mpc.G).solve(q, h)
+    assert res.found.all()
+    assert np.all(res.primal_violation <= 1e-10)
+    assert np.all(res.dual_violation <= 1e-10)
+    assert np.all(res.stationarity <= 1e-10)
+    assert np.all(res.complementarity <= 1e-10)
+    assert np.all(np.isfinite(res.u))
+    for b in range(q.shape[1]):
+        u_d, _, _, status = solve_daqp(mpc.P, q[:, b], mpc.G, h[:, b])
+        assert status == "solved"
+        cost = 0.5 * res.u[:, b] @ mpc.P @ res.u[:, b] + q[:, b] @ res.u[:, b]
+        cost_d = 0.5 * u_d @ mpc.P @ u_d + q[:, b] @ u_d
+        assert cost <= cost_d + 1e-12
+
+
 def test_singular_infeasible_is_flagged():
     P = np.eye(2)
     G = np.array([[1.0, 0.0], [-1.0, 0.0]])

@@ -1,0 +1,51 @@
+{
+  "jobs": [
+    {
+      "run_id": "tiny-k100-resnet-100K-n10000",
+      "preset": "tiny",
+      "variant": "pd",
+      "arch": "resnet",
+      "param_scale": "100K",
+      "params": 100000.0,
+      "kappa": 100,
+      "n": 8,
+      "horizon": 16,
+      "dataset_size": 10000,
+      "dataset_dir": "results/data/ngeo_sweep\\tiny_pd",
+      "epochs": 20,
+      "gpus": 1,
+      "seed": 0,
+      "label_us_per_sample": 200.0,
+      "command": [
+        "torchrun",
+        "--nproc_per_node=1",
+        "scripts/train_cluster.py",
+        "--data-dir",
+        "results/data/ngeo_sweep\\tiny_pd",
+        "--arch",
+        "resnet",
+        "--param-scale",
+        "100K",
+        "--epochs",
+        "20",
+        "--amp",
+        "bf16",
+        "--mine-hard-negatives",
+        "--out-dir",
+        "results/runs\\tiny-k100-resnet-100K-n10000"
+      ],
+      "estimate": {
+        "flops": 12000000000000.0,
+        "train_gpu_hours": 3.3333333333333335e-05,
+        "data_cpu_hours": 0.0005555555555555556,
+        "wall_hours": 3.3333333333333335e-05,
+        "train_credits": 0.0003333333333333334,
+        "data_credits": 0.0002777777777777778,
+        "total_credits": 0.0006111111111111111
+      }
+    }
+  ],
+  "skipped": [],
+  "total_credits": 0.0006111111111111111,
+  "max_credits": 5.0
+}
