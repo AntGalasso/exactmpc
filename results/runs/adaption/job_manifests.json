@@ -1,17 +1,17 @@
 {
   "jobs": [
     {
-      "run_id": "tiny-k100-resnet-100K-n10000",
-      "preset": "tiny",
+      "run_id": "medium-k100-resnet-1M-n10000",
+      "preset": "medium",
       "variant": "pd",
       "arch": "resnet",
-      "param_scale": "100K",
-      "params": 100000.0,
+      "param_scale": "1M",
+      "params": 1000000.0,
       "kappa": 100,
-      "n": 8,
-      "horizon": 16,
+      "n": 14,
+      "horizon": 40,
       "dataset_size": 10000,
-      "dataset_dir": "results/data/ngeo_sweep\\tiny_pd",
+      "dataset_dir": "results/data/ngeo_sweep\\medium_pd",
       "epochs": 20,
       "gpus": 1,
       "seed": 0,
@@ -21,31 +21,35 @@
         "--nproc_per_node=1",
         "scripts/train_cluster.py",
         "--data-dir",
-        "results/data/ngeo_sweep\\tiny_pd",
+        "results/data/ngeo_sweep\\medium_pd",
         "--arch",
         "resnet",
         "--param-scale",
-        "100K",
+        "1M",
         "--epochs",
         "20",
         "--amp",
         "bf16",
         "--mine-hard-negatives",
         "--out-dir",
-        "results/runs\\tiny-k100-resnet-100K-n10000"
+        "results/runs\\medium-k100-resnet-1M-n10000"
       ],
       "estimate": {
-        "flops": 12000000000000.0,
-        "train_gpu_hours": 3.3333333333333335e-05,
+        "flops": 120000000000000.0,
+        "train_gpu_hours": 0.0003333333333333333,
         "data_cpu_hours": 0.0005555555555555556,
-        "wall_hours": 3.3333333333333335e-05,
-        "train_credits": 0.0003333333333333334,
+        "wall_hours": 0.0003333333333333333,
+        "train_credits": 0.003333333333333333,
         "data_credits": 0.0002777777777777778,
-        "total_credits": 0.0006111111111111111
+        "total_credits": 0.003611111111111111
       }
     }
   ],
   "skipped": [],
-  "total_credits": 0.0006111111111111111,
-  "max_credits": 5.0
+  "total_credits": 0.003611111111111111,
+  "max_credits": null,
+  "models": [
+    "Qwen/Qwen3.5-2B"
+  ],
+  "jsonl": "results\\data\\adaption\\ngeo_qp.jsonl"
 }

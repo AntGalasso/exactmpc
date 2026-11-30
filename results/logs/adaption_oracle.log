@@ -1,0 +1,11 @@
+status: BLOCKED
+  weights: results\models\adaption_qwen2b\checkpoint.tgz (44.2 MB, magic=unknown)
+  ADAPTION_API_KEY present: False; GPU available: False
+  samples evaluated: 100
+  exact_match_rate (stored label vs independent re-solve): 0.9700
+  kkt_top1_hit_rate (stored label is a KKT point):          1.0000
+  max_suboptimality (stored label):                         2.70e-14
+  exact fallback latency p50:                               925.377 ms
+csv: C:\Users\Antonio\Desktop\dev tools\python\[Pr] My exact Research\ExactMPC with Planner\exactmpc\exactmpc\results\data\h8_adaption_oracle.csv
+status: C:\Users\Antonio\Desktop\dev tools\python\[Pr] My exact Research\ExactMPC with Planner\exactmpc\exactmpc\results\data\h8_adaption_oracle_status.json
+Adaption oracle MODEL metrics: BLOCKED

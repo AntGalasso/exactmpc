@@ -1,0 +1,8 @@
+[
+  {
+    "job": "medium-k100-resnet-1M-n10000",
+    "model": "Qwen/Qwen3.5-2B",
+    "ok": false,
+    "error": "BadRequestError: Error code: 400 - {'statusCode': 400, 'error': 'Bad Request', 'message': \"Selected columns 'prompt' (prompt), 'completion' (completion) are not in this dataset. Re-pick columns or contact support.\"}"
+  }
+]

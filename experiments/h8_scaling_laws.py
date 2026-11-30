@@ -159,6 +159,15 @@ def run_quick(*, out_dir: str, arch: str, kappas, scales, sizes, dataset_size: i
     return rows
 
 
+def run_multi_arch(archs, **kwargs) -> list[dict]:
+    """``run_quick`` repeated over several architectures; rows keep their ``arch`` field."""
+    rows: list[dict] = []
+    for arch in archs:
+        print(f"=== architecture {arch} ===")
+        rows.extend(run_quick(arch=arch, **kwargs))
+    return rows
+
+
 def _load_state(run_dir: str):
     import torch
 
@@ -416,6 +425,8 @@ def main(argv=None) -> int:
     ap.add_argument("--runs", type=str, default=None,
                     help="aggregate summary.csv files from a cluster sweep")
     ap.add_argument("--arch", choices=CHOICES, default="resnet")
+    ap.add_argument("--archs", type=str, default=None,
+                    help="comma-separated architectures for the quick sweep (overrides --arch)")
     ap.add_argument("--kappas", type=str, default=",".join(str(k) for k in QUICK_KAPPAS))
     ap.add_argument("--scales", type=str, default=",".join(QUICK_SCALES))
     ap.add_argument("--sizes", type=str, default="256,1024",
@@ -443,11 +454,12 @@ def main(argv=None) -> int:
         kappas = tuple(int(x) for x in args.kappas.split(",") if x)
         scales = tuple(s for s in args.scales.split(",") if s)
         sizes = tuple(int(x) for x in args.sizes.split(",") if x)
-        print(f"H8 quick sweep: arch={args.arch} scales={scales} kappas={kappas} "
+        archs = tuple(x for x in (args.archs or args.arch).split(",") if x)
+        print(f"H8 quick sweep: archs={archs} scales={scales} kappas={kappas} "
               f"sizes={sizes} dataset_size={args.dataset_size} epochs={args.epochs}")
-        rows = run_quick(out_dir=args.outdir, arch=args.arch, kappas=kappas, scales=scales,
-                         sizes=sizes, dataset_size=args.dataset_size, epochs=args.epochs,
-                         topk=args.topk, seed=args.seed, limit_eval=args.eval_samples)
+        rows = run_multi_arch(archs, out_dir=args.outdir, kappas=kappas, scales=scales,
+                              sizes=sizes, dataset_size=args.dataset_size, epochs=args.epochs,
+                              topk=args.topk, seed=args.seed, limit_eval=args.eval_samples)
     else:
         ap.error("choose --quick (local smoke sweep) or --runs <dir> (aggregate a sweep)")
 
@@ -455,7 +467,11 @@ def main(argv=None) -> int:
     tex_path = write_latex(rows, os.path.join(table_dir, "h8_scaling_summary.tex"))
     print(f"samples: {csv_path}\ntable:   {tex_path}")
     if not args.no_plot:
-        for path in make_figures(rows, fig_dir):
+        # the paper figures come from the central builder, so that every figure of the project
+        # shares one style (300 dpi PNG + vector PDF, Okabe-Ito palette)
+        from make_figures import fig_h8 as build_h8_figures
+
+        for path in build_h8_figures():
             print(f"figure:  {path}")
 
     subopt = [v for v in (_num(r.get("max_suboptimality")) for r in rows) if np.isfinite(v)]

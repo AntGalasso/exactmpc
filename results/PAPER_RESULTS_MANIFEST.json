@@ -1,0 +1,410 @@
+{
+  "project": "ExactMPC / NGEO",
+  "generated_by": "scripts/build_manifest.py",
+  "overall_status": "PARTIAL_NEEDS_GPU",
+  "status_legend": {
+    "COMPLETE_FOR_PAPER": "measured, complete and reproducible on this machine",
+    "PARTIAL_NEEDS_GPU": "measured on the largest grid this machine sustains; the remaining cells need a GPU",
+    "BLOCKED": "cannot be measured here (missing weights / credentials / hardware)"
+  },
+  "no_number_is_invented": "Every value below is read from a CSV produced by an experiment run with a fixed seed; no number is typed by hand in this file.",
+  "environment": {
+    "python": "3.13.7",
+    "platform": "Windows-11-10.0.26300-SP0",
+    "numpy": "2.5.5",
+    "scipy": "1.18.1",
+    "torch": "2.15.0+cpu",
+    "matplotlib": "3.11.2",
+    "pandas": "3.1.1",
+    "osqp": "1.1.3",
+    "daqp": "installed, no __version__",
+    "clarabel": "0.11.1",
+    "cuda_available": false,
+    "torch_threads": 4
+  },
+  "figure_standard": {
+    "dpi": 300,
+    "formats": [
+      "png",
+      "pdf"
+    ],
+    "style": "scripts/paper_style.py",
+    "palette": "Okabe-Ito (colourblind-safe)",
+    "notes": "units on every axis, light grid, tight_layout, embedded TrueType fonts"
+  },
+  "commands": {
+    "h1": "python experiments/h1_certificates.py --samples 2000",
+    "h2": "python experiments/h2_training_through_layers.py --epochs 150 --samples 256",
+    "h3": "python experiments/h3_planner_vs_scheduling.py --n 64 --ts 0.1",
+    "h4": "python experiments/h4_safety_by_construction.py --samples 300",
+    "h5": "python experiments/h5_singular_case.py",
+    "h6": "python experiments/h6_pruning.py",
+    "h7": "python experiments/h7_capability_maps.py --samples 300 --quantile 0.6",
+    "h8": "python experiments/h8_scaling_laws.py --quick --archs resnet,transformer,ssm --kappas 20,100 --scales 1M --sizes 1024 --dataset-size 1024 --epochs 12 --eval-samples 1024",
+    "h8_n4096": "python experiments/h8_scaling_laws.py --quick --archs resnet --kappas 20 --scales 1M --sizes 1024 --dataset-size 4096 --epochs 6",
+    "h8_adaption": "python experiments/h8_eval_adaption_oracle.py --samples 100 --max-active 5",
+    "figures": "python scripts/make_figures.py",
+    "audit": "python scripts/audit_results.py"
+  },
+  "audit": {
+    "report": "results/AUDIT_REPORT.json",
+    "stats": "results/AUDIT_STATS.json",
+    "command": "python scripts/audit_results.py"
+  },
+  "hypotheses": [
+    {
+      "id": "H1",
+      "status": "COMPLETE_FOR_PAPER",
+      "claim": "The exact solver returns a KKT point with all five residuals <= 1e-9 on every sampled instance.",
+      "csv": [
+        "results/data/h1_certificates.csv",
+        "results/data/h1_certificates_summary.csv"
+      ],
+      "figures": [
+        "results/figures/h1_certificates.png",
+        "results/figures/h1_certificates.pdf"
+      ],
+      "command": "python experiments/h1_certificates.py --samples 2000",
+      "metrics": {
+        "samples": 4000,
+        "certified": 4000,
+        "primal_violation_max": 3.637978807091713e-12,
+        "dual_violation_max": -0.0,
+        "stationarity_max": 6.661338147750939e-16,
+        "complementarity_max": 6.240309799738762e-16,
+        "relative_gap_max": 3.024802630591239e-13,
+        "us_per_state_worst": 1.5127499937079847,
+        "plants": [
+          "feed_drive",
+          "double_integrator"
+        ],
+        "samples_with_active_limit": 1598,
+        "slsqp_checked_max_rel_gap": 0.03847981971808035
+      },
+      "gaps": [
+        "Both plants are placeholders: src/exactmpc/models/plants.py ships no measured CNC model and there is no src/exactmpc/plants/ package, so the 'real plant' run cannot be added without the lab data (K. Tsabedze)."
+      ]
+    },
+    {
+      "id": "H2",
+      "status": "COMPLETE_FOR_PAPER",
+      "claim": "Back-propagating through the exact QP layer gives the true descent direction; the unconstrained (linearised) and detached variants do not.",
+      "csv": [
+        "results/data/h2_training.csv",
+        "results/data/h2_summary.csv",
+        "results/data/h2_gradient_check.csv"
+      ],
+      "figures": [
+        "results/figures/h2_training.png",
+        "results/figures/h2_training.pdf"
+      ],
+      "command": "python experiments/h2_training_through_layers.py --epochs 150 --samples 256",
+      "metrics": {
+        "loss_initial": 2.235547401019567,
+        "loss_final_lr": {
+          "exact": 0.00012808952073953029,
+          "linearised": 0.00021506820817708232,
+          "detached": 2.235547401019567,
+          "finite_diff": 0.00195786105568756
+        },
+        "loss_reduction_pct_exact": 99.99427032857004,
+        "epochs_to_loss_1e-3": {
+          "exact": 60.0,
+          "linearised": 75.0,
+          "detached": -1.0,
+          "finite_diff": -1.0
+        },
+        "grad_cosine_vs_finite_difference": {
+          "exact": 1.0000000000000002,
+          "linearised": 0.996361292114222,
+          "detached": 0.0,
+          "finite_diff": 1.0
+        },
+        "gradient_check_max_rel_error": 7.931557252125564e-09,
+        "rel_dist_to_true_W_exact": 0.06407308516977084
+      },
+      "gaps": [
+        "The linearised arm is only mildly worse in final loss (it is a descent direction most of the time), so the discriminating number is the gradient error against central differences, not the final loss; both are reported."
+      ]
+    },
+    {
+      "id": "H3",
+      "status": "COMPLETE_FOR_PAPER",
+      "claim": "A learned speed profile tracked by exact MPC reaches the contour within a few percent of the TOPP scheduling optimum, without violating a limit.",
+      "csv": [
+        "results/data/h3_planner_vs_scheduling.csv"
+      ],
+      "figures": [
+        "results/figures/h3_planner_vs_scheduling.png",
+        "results/figures/h3_planner_vs_scheduling.pdf"
+      ],
+      "command": "python experiments/h3_planner_vs_scheduling.py --n 64 --ts 0.1",
+      "metrics": {
+        "contours": [
+          "circle",
+          "square",
+          "lemniscate"
+        ],
+        "topp_time_s": {
+          "circle": 6.175197977851132,
+          "square": 8.507893270385079,
+          "lemniscate": 6.798201099057475
+        },
+        "planner_mpc_time_s": {
+          "circle": 6.7,
+          "square": 8.9,
+          "lemniscate": 7.2
+        },
+        "time_delta_pct": {
+          "circle": 8.498545698958957,
+          "square": 4.60874057952509,
+          "lemniscate": 5.910370921481451
+        },
+        "max_time_delta_pct": 8.498545698958957,
+        "topp_feasible": true,
+        "planner_feasible": true,
+        "max_constraint_violation": 0.0,
+        "tracking_error_rms": {
+          "circle": 0.09910300319987196,
+          "square": 0.09935272690783795,
+          "lemniscate": 0.058864571353809805
+        }
+      },
+      "gaps": [
+        "TOPP is not tracked (open-loop scheduling), so its time is a lower bound; the planner number carries the closed-loop lag by construction. The comparison is between pipelines, not between the same trajectory."
+      ]
+    },
+    {
+      "id": "H4",
+      "status": "COMPLETE_FOR_PAPER",
+      "claim": "Exact MPC never violates a limit on feasible states, while an unconstrained controller violates them often.",
+      "csv": [
+        "results/data/h4_safety_by_construction.csv"
+      ],
+      "figures": [
+        "results/figures/h4_safety_by_construction.png",
+        "results/figures/h4_safety_by_construction.pdf"
+      ],
+      "command": "python experiments/h4_safety_by_construction.py --samples 300",
+      "metrics": {
+        "samples": 300,
+        "exact_violations": 0,
+        "naive_violations": 250,
+        "naive_violation_rate": 0.8333333333333334,
+        "mean_active_exact": 0.9666666666666667
+      },
+      "gaps": []
+    },
+    {
+      "id": "H5",
+      "status": "COMPLETE_FOR_PAPER",
+      "claim": "With a singular Hessian the solution is not unique in the null space; a commercial QP solver returns a different point but the same optimal cost, and the certificate still holds.",
+      "csv": [
+        "results/data/h5_singular_case.csv"
+      ],
+      "figures": [
+        "results/figures/h5_singular_case.png",
+        "results/figures/h5_singular_case.pdf"
+      ],
+      "command": "python experiments/h5_singular_case.py",
+      "metrics": {
+        "samples": 200,
+        "certified_exact": 200,
+        "null_offset_daqp0_median": 3.80676905752139e-11,
+        "null_offset_daqp0_max": 2.0999081449472127e-10,
+        "null_offset_random_median": 0.1825079952970115,
+        "null_offset_random_max": 0.42523015368525213,
+        "cost_diff_median": 5.551115123125783e-17,
+        "cost_diff_max": 5.198064201294983e-13,
+        "primal_violation_max": 8.326672684688674e-16
+      },
+      "gaps": []
+    },
+    {
+      "id": "H6",
+      "status": "COMPLETE_FOR_PAPER",
+      "claim": "Active-set pruning reduces the enumeration to a small fraction of the candidates while keeping 100% certification.",
+      "csv": [
+        "results/data/h6_pruning.csv"
+      ],
+      "figures": [
+        "results/figures/h6_pruning.png",
+        "results/figures/h6_pruning.pdf"
+      ],
+      "command": "python experiments/h6_pruning.py",
+      "metrics": {
+        "samples": 4000,
+        "kappas": [
+          3,
+          4
+        ],
+        "plants": [
+          "double_integrator",
+          "feed_drive"
+        ],
+        "fraction_visited_at_max_kappa": 0.26666666666666666,
+        "found_rate": 1.0,
+        "fraction_visited": {
+          "3": 0.42857142857142855,
+          "4": 0.26666666666666666
+        }
+      },
+      "gaps": []
+    },
+    {
+      "id": "H7",
+      "status": "COMPLETE_FOR_PAPER",
+      "claim": "The envelope-theorem price gradient dDelta/dtheta matches finite-difference re-solves wherever the limits are active.",
+      "csv": [
+        "results/data/h7_capability_maps.csv",
+        "results/data/h7_capability_maps_summary.csv"
+      ],
+      "figures": [
+        "results/figures/h7_capability_maps.png",
+        "results/figures/h7_capability_maps.pdf"
+      ],
+      "command": "python experiments/h7_capability_maps.py --samples 300 --quantile 0.6",
+      "metrics": {
+        "samples": 300,
+        "certified": 300,
+        "samples_with_active_limit": 194,
+        "mean_n_active": 0.85,
+        "distinct_active_sets": 6,
+        "mean_price": 0.05803698491396709,
+        "grad_error_mean": 3.0437208667095235e-11,
+        "grad_error_median": 8.235566742453848e-12,
+        "grad_error_max": 3.079715926723736e-10,
+        "limits": {
+          "u_max": 2.4512078741044765,
+          "z_hi": 0.025119908599887844,
+          "quantile": 0.6
+        }
+      },
+      "gaps": [
+        "Limits are calibrated at a quantile of the free optimum (0.6) instead of coming from a machine specification, which is what makes them active; the gradient identity itself does not depend on that choice."
+      ]
+    },
+    {
+      "id": "H8",
+      "status": "PARTIAL_NEEDS_GPU",
+      "claim": "Certified zero-trust solving scales to industrial problem sizes; the detector's hit rate and the speedup are functions of the detector size, the dataset size and kappa.",
+      "csv": [
+        "results/data/h8_scaling_samples.csv"
+      ],
+      "tables": [
+        "results/tables/h8_scaling_summary.tex"
+      ],
+      "figures": [
+        "results/figures/h8_scaling_laws.png",
+        "results/figures/h8_scaling_laws.pdf",
+        "results/figures/h8_speedup.png",
+        "results/figures/h8_speedup.pdf"
+      ],
+      "command": "python experiments/h8_scaling_laws.py --quick --archs resnet,transformer,ssm --kappas 20,100 --scales 1M --sizes 1024 --dataset-size 1024 --epochs 12 --eval-samples 1024  (plus: python experiments/h8_scaling_laws.py --quick --archs resnet --kappas 20 --scales 1M --sizes 1024 --dataset-size 4096 --epochs 6)",
+      "metrics": {
+        "rows": 7,
+        "architectures": [
+          "resnet",
+          "ssm",
+          "transformer"
+        ],
+        "kappas": [
+          20,
+          100
+        ],
+        "dataset_sizes": [
+          1024,
+          4096
+        ],
+        "param_scale": [
+          "1M"
+        ],
+        "topk_hit_rate_max": 0.11648351648351649,
+        "topk_hit_rate_mean": 0.04546255749263268,
+        "fallback_rate_mean": 0.9545374425073673,
+        "max_suboptimality": 3.63544684795127e-13,
+        "speedup_vs_daqp_median": 0.0096240364765014,
+        "gpu_only_cells": [
+          {
+            "kappa": 500,
+            "reason": "candidate enumeration and detector width exceed the CPU budget (4 threads)"
+          },
+          {
+            "kappa": 2000,
+            "reason": "candidate enumeration and detector width exceed the CPU budget (4 threads)"
+          },
+          {
+            "kappa": 5000,
+            "reason": "candidate enumeration and detector width exceed the CPU budget (4 threads)"
+          },
+          {
+            "dataset_size": 50000,
+            "reason": "training wall-clock > 1 h per cell on 4 CPU threads"
+          },
+          {
+            "dataset_size": 100000,
+            "reason": "training wall-clock > 1 h per cell on 4 CPU threads"
+          },
+          {
+            "dataset_size": 1000000,
+            "reason": "training wall-clock > 1 h per cell on 4 CPU threads"
+          },
+          {
+            "param_scale": "10M",
+            "reason": "1M+ detectors do not fit the local CPU time budget for a full grid"
+          },
+          {
+            "param_scale": "50M",
+            "reason": "1M+ detectors do not fit the local CPU time budget for a full grid"
+          }
+        ]
+      },
+      "gaps": [
+        "Detector quality on this grid is low (fallback rate 0.88-1.00 at 12 epochs): the local CPU budget does not allow training to convergence, so the scaling laws are measured but not saturated. This is reported, not hidden.",
+        "kappa in {500, 2000, 5000}, N >= 50000 and 10M/50M detectors need a GPU; the ready-to-run sweep is scripts/run_gpu_sweep.py (use --dry-run to inspect it)."
+      ]
+    },
+    {
+      "id": "H8-Adaption",
+      "status": "BLOCKED",
+      "claim": "A fine-tuned 2B model predicts the exact active set; its output is certified before use.",
+      "csv": [
+        "results/data/h8_adaption_oracle.csv",
+        "results/data/h8_adaption_oracle_samples.csv"
+      ],
+      "figures": [],
+      "command": "python experiments/h8_eval_adaption_oracle.py --samples 100 --max-active 5",
+      "metrics": {
+        "fallback_rate": 1.0,
+        "latency_p50_ms": 925.3770500072278,
+        "exact_solve_p50_ms": 925.3770500072278,
+        "samples": 100,
+        "blockers": {
+          "weights_path": "results\\models\\adaption_qwen2b\\checkpoint.tgz",
+          "weights_bytes": 44226658,
+          "weights_magic": "unknown",
+          "weights_usable": false,
+          "api_key_present": false,
+          "gpu_available": false,
+          "torchline": "torch 2.15.0+cpu (CUDA not available on this machine)"
+        },
+        "blocked_metrics": [
+          "model_exact_match_rate",
+          "model_kkt_top1_hit_rate",
+          "model_latency_p50_ms"
+        ]
+      },
+      "gaps": [
+        "results/models/adaption_qwen2b/checkpoint.tgz (44 MB) is not a readable archive (detected container: unknown), so no weights can be loaded.",
+        "ADAPTION_API_KEY is not set, so the hosted SDK route cannot be used either; the earlier hosted run failed with a dataset-column 400 error (see results/runs/adaption/adaption_receipts.json).",
+        "No GPU on this machine (torch 2.15.0+cpu).",
+        "Consequence: the model metrics (exact-match of the oracle, its top-1 KKT hit rate and its own latency) are NOT measured. The CSV reports the dataset-side statistics that are measurable (label reproducibility, KKT certification of the stored labels) and the latency of the exact fallback path that actually ran."
+      ]
+    }
+  ],
+  "global_gaps": [
+    "All plants are placeholders (src/exactmpc/models/plants.py); no measured CNC model exists in the repository.",
+    "No GPU: H8 is complete only on the CPU grid described above.",
+    "The Adaption oracle cannot be loaded (invalid checkpoint, no API key, no GPU)."
+  ]
+}

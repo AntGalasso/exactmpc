@@ -1,0 +1,29 @@
+{
+  "status": "BLOCKED",
+  "measured": {
+    "exact_match_rate": 0.97,
+    "kkt_top1_hit_rate": 1.0,
+    "max_suboptimality": 2.7037935100941313e-14,
+    "exact_solve_p50_ms": 925.3770500072278,
+    "samples": 100
+  },
+  "blocked_metrics": [
+    "model_exact_match_rate",
+    "model_kkt_top1_hit_rate",
+    "model_latency_p50_ms"
+  ],
+  "blockers": {
+    "weights_path": "results\\models\\adaption_qwen2b\\checkpoint.tgz",
+    "weights_bytes": 44226658,
+    "weights_magic": "unknown",
+    "weights_usable": false,
+    "api_key_present": false,
+    "gpu_available": false,
+    "torchline": "torch 2.15.0+cpu (CUDA not available on this machine)"
+  },
+  "to_unblock": [
+    "provide a readable Adaption checkpoint (results/models/adaption_qwen2b/) or set ADAPTION_API_KEY and run scripts/launch_adaption.py",
+    "rerun: python experiments/h8_eval_adaption_oracle.py --samples 100 --model"
+  ],
+  "note": "fallback_rate is 1.0 and latency_p50_ms is the exact-enumeration latency because no detector is loaded: the numbers describe the fallback path that actually ran, not a model prediction."
+}

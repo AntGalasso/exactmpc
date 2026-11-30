@@ -1,0 +1,24 @@
+plant=feed_drive f=20 n=20 kappa=3 candidates=6 cond(P)=9.93e+05
+  solved 2000 states in 2.7 ms (1.4 us/state, one CPU core, NumPy/Python)
+  found: 2000
+  primal_violation_max: 3.637978807091713e-12
+  dual_violation_max: -0.0
+  complementarity_max: 6.240309799738762e-16
+  stationarity_max: 6.334355901539994e-17
+  relative_gap_max: 3.024802630591239e-13
+  distinct_active_sets: 4
+  samples with at least one active limit: 684/2000
+  (V_exact - V_SLSQP)/|V_SLSQP| over 2000 samples: max 2.94e-13, min -3.85e-02
+plant=double_integrator f=10 n=10 kappa=4 candidates=12 cond(P)=1.08e+01
+  solved 2000 states in 3.0 ms (1.5 us/state, one CPU core, NumPy/Python)
+  found: 2000
+  primal_violation_max: 0.0
+  dual_violation_max: -0.0
+  complementarity_max: 2.2004678341154922e-16
+  stationarity_max: 6.661338147750939e-16
+  relative_gap_max: 3.055337422199389e-15
+  distinct_active_sets: 3
+  samples with at least one active limit: 914/2000
+  (V_exact - V_SLSQP)/|V_SLSQP| over 2000 samples: max 9.49e-16, min -1.67e-13
+csv: C:\Users\Antonio\Desktop\dev tools\python\[Pr] My exact Research\ExactMPC with Planner\exactmpc\exactmpc\results\data\h1_certificates.csv
+H1 threshold met on this run: True

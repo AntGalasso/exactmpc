@@ -1,0 +1,152 @@
+C:\Users\Antonio\Desktop\dev tools\python\[Pr] My exact Research\ExactMPC with Planner\exactmpc\exactmpc\src\exactmpc\data\dataset_builder.py:165: UserWarning: The balance properties of Sobol' points require n to be a power of 2.
+  u = sampler.random(count)
+H8 quick sweep: archs=('resnet', 'transformer', 'ssm') scales=('1M',) kappas=(20, 100) sizes=(1024,) dataset_size=1024 epochs=12
+=== architecture resnet ===
+epoch 1/12 loss=0.2289 val_f1=0.6191 lr=2.99e-04 (3.1s)
+epoch 2/12 loss=0.2149 val_f1=0.5754 lr=2.89e-04 (3.0s)
+epoch 3/12 loss=0.2061 val_f1=0.6290 lr=2.69e-04 (3.1s)
+epoch 4/12 loss=0.2057 val_f1=0.5297 lr=2.40e-04 (3.1s)
+epoch 5/12 loss=0.2038 val_f1=0.5600 lr=2.05e-04 (3.2s)
+epoch 6/12 loss=0.2033 val_f1=0.5976 lr=1.65e-04 (3.0s)
+epoch 7/12 loss=0.2007 val_f1=0.5967 lr=1.25e-04 (3.1s)
+epoch 8/12 loss=0.1985 val_f1=0.5815 lr=8.66e-05 (3.4s)
+epoch 9/12 loss=0.1981 val_f1=0.5739 lr=5.34e-05 (3.7s)
+epoch 10/12 loss=0.1965 val_f1=0.5980 lr=2.78e-05 (3.2s)
+epoch 11/12 loss=0.1961 val_f1=0.6051 lr=1.15e-05 (3.2s)
+epoch 12/12 loss=0.1954 val_f1=0.5897 lr=6.00e-06 (3.5s)
+{
+  "params": 1058817,
+  "kappa": 20,
+  "val_f1": 0.5896860986547084,
+  "zt_top1_hit_rate": 0.07894736842105263,
+  "zt_topk_hit_rate": 0.19298245614035087,
+  "zt_fallback_rate": 0.8070175438596491,
+  "zt_max_suboptimality": 1.4393942800777238e-13,
+  "zt_latency_ms_p50": 3.8819500186946243
+}
+  resnet   1M kappa=   20 N=   1024 top-k=0.10 fallback=0.90 p50=4.37ms subopt=3.9e-14 speedup(daqp)=0.01
+epoch 1/12 loss=0.1220 val_f1=0.4714 lr=2.99e-04 (10.9s)
+epoch 2/12 loss=0.1130 val_f1=0.4804 lr=2.89e-04 (13.7s)
+epoch 3/12 loss=0.1116 val_f1=0.4697 lr=2.69e-04 (9.9s)
+epoch 4/12 loss=0.1113 val_f1=0.4771 lr=2.40e-04 (8.9s)
+epoch 5/12 loss=0.1113 val_f1=0.4783 lr=2.05e-04 (8.8s)
+epoch 6/12 loss=0.1109 val_f1=0.4564 lr=1.65e-04 (9.3s)
+epoch 7/12 loss=0.1111 val_f1=0.4981 lr=1.25e-04 (9.1s)
+epoch 8/12 loss=0.1111 val_f1=0.4856 lr=8.66e-05 (9.2s)
+epoch 9/12 loss=0.1106 val_f1=0.4949 lr=5.34e-05 (10.1s)
+epoch 10/12 loss=0.1102 val_f1=0.4892 lr=2.78e-05 (9.4s)
+epoch 11/12 loss=0.1100 val_f1=0.4866 lr=1.15e-05 (9.0s)
+epoch 12/12 loss=0.1100 val_f1=0.4815 lr=6.00e-06 (9.6s)
+{
+  "params": 1058817,
+  "kappa": 100,
+  "val_f1": 0.48148148148148145,
+  "zt_top1_hit_rate": 0.017543859649122806,
+  "zt_topk_hit_rate": 0.017543859649122806,
+  "zt_fallback_rate": 0.9824561403508771,
+  "zt_max_suboptimality": 2.535705748222571e-13,
+  "zt_latency_ms_p50": 5.691099999239668
+}
+  resnet   1M kappa=  100 N=   1024 top-k=0.00 fallback=1.00 p50=5.53ms subopt=3.6e-13 speedup(daqp)=0.01
+=== architecture transformer ===
+epoch 1/12 loss=0.2740 val_f1=0.4591 lr=2.99e-04 (2.6s)
+epoch 2/12 loss=0.1586 val_f1=0.4204 lr=2.89e-04 (3.0s)
+epoch 3/12 loss=0.1256 val_f1=0.4318 lr=2.69e-04 (3.1s)
+epoch 4/12 loss=0.1062 val_f1=0.4292 lr=2.40e-04 (2.8s)
+epoch 5/12 loss=0.0970 val_f1=0.4255 lr=2.05e-04 (3.1s)
+epoch 6/12 loss=0.0885 val_f1=0.4132 lr=1.65e-04 (2.5s)
+epoch 7/12 loss=0.0809 val_f1=0.4463 lr=1.25e-04 (2.5s)
+epoch 8/12 loss=0.0740 val_f1=0.4366 lr=8.66e-05 (2.5s)
+epoch 9/12 loss=0.0689 val_f1=0.4462 lr=5.34e-05 (2.6s)
+epoch 10/12 loss=0.0650 val_f1=0.4378 lr=2.78e-05 (2.6s)
+epoch 11/12 loss=0.0616 val_f1=0.4430 lr=1.15e-05 (3.0s)
+epoch 12/12 loss=0.0600 val_f1=0.4429 lr=6.00e-06 (3.1s)
+{
+  "params": 804744,
+  "kappa": 20,
+  "val_f1": 0.4429378531073446,
+  "zt_top1_hit_rate": 0.03508771929824561,
+  "zt_topk_hit_rate": 0.043859649122807015,
+  "zt_fallback_rate": 0.956140350877193,
+  "zt_max_suboptimality": 1.4393942800777238e-13,
+  "zt_latency_ms_p50": 4.511799983447418
+}
+  transformer   1M kappa=   20 N=   1024 top-k=0.05 fallback=0.95 p50=4.75ms subopt=3.9e-14 speedup(daqp)=0.01
+epoch 1/12 loss=0.1816 val_f1=0.0032 lr=2.99e-04 (4.0s)
+epoch 2/12 loss=0.1406 val_f1=0.3095 lr=2.89e-04 (3.5s)
+epoch 3/12 loss=0.1133 val_f1=0.3537 lr=2.69e-04 (3.4s)
+epoch 4/12 loss=0.0983 val_f1=0.3355 lr=2.40e-04 (3.4s)
+epoch 5/12 loss=0.0909 val_f1=0.3562 lr=2.05e-04 (3.4s)
+epoch 6/12 loss=0.0845 val_f1=0.3550 lr=1.65e-04 (3.4s)
+epoch 7/12 loss=0.0805 val_f1=0.3504 lr=1.25e-04 (3.8s)
+epoch 8/12 loss=0.0764 val_f1=0.3500 lr=8.66e-05 (4.2s)
+epoch 9/12 loss=0.0742 val_f1=0.3495 lr=5.34e-05 (4.1s)
+epoch 10/12 loss=0.0712 val_f1=0.3573 lr=2.78e-05 (4.0s)
+epoch 11/12 loss=0.0697 val_f1=0.3523 lr=1.15e-05 (3.5s)
+epoch 12/12 loss=0.0689 val_f1=0.3553 lr=6.00e-06 (3.4s)
+{
+  "params": 804744,
+  "kappa": 100,
+  "val_f1": 0.35525576166385614,
+  "zt_top1_hit_rate": 0.0,
+  "zt_topk_hit_rate": 0.0,
+  "zt_fallback_rate": 1.0,
+  "zt_max_suboptimality": 2.535705748222571e-13,
+  "zt_latency_ms_p50": 4.890199983492494
+}
+  transformer   1M kappa=  100 N=   1024 top-k=0.00 fallback=1.00 p50=5.11ms subopt=3.6e-13 speedup(daqp)=0.01
+=== architecture ssm ===
+epoch 1/12 loss=0.2656 val_f1=0.3815 lr=2.99e-04 (4.3s)
+epoch 2/12 loss=0.1751 val_f1=0.3942 lr=2.89e-04 (4.2s)
+epoch 3/12 loss=0.1396 val_f1=0.4138 lr=2.69e-04 (4.2s)
+epoch 4/12 loss=0.1223 val_f1=0.4077 lr=2.40e-04 (4.1s)
+epoch 5/12 loss=0.1112 val_f1=0.4179 lr=2.05e-04 (4.0s)
+epoch 6/12 loss=0.1020 val_f1=0.4265 lr=1.65e-04 (4.0s)
+epoch 7/12 loss=0.0964 val_f1=0.4238 lr=1.25e-04 (4.1s)
+epoch 8/12 loss=0.0892 val_f1=0.4130 lr=8.66e-05 (4.0s)
+epoch 9/12 loss=0.0821 val_f1=0.4253 lr=5.34e-05 (4.1s)
+epoch 10/12 loss=0.0798 val_f1=0.4161 lr=2.78e-05 (4.1s)
+epoch 11/12 loss=0.0767 val_f1=0.4190 lr=1.15e-05 (4.7s)
+epoch 12/12 loss=0.0751 val_f1=0.4237 lr=6.00e-06 (4.1s)
+{
+  "params": 913544,
+  "kappa": 20,
+  "val_f1": 0.42372881355932207,
+  "zt_top1_hit_rate": 0.008771929824561403,
+  "zt_topk_hit_rate": 0.03508771929824561,
+  "zt_fallback_rate": 0.9649122807017544,
+  "zt_max_suboptimality": 1.4393942800777238e-13,
+  "zt_latency_ms_p50": 6.868150027003139
+}
+  ssm   1M kappa=   20 N=   1024 top-k=0.05 fallback=0.95 p50=6.85ms subopt=3.9e-14 speedup(daqp)=0.00
+epoch 1/12 loss=0.1817 val_f1=0.0184 lr=2.99e-04 (5.9s)
+epoch 2/12 loss=0.1475 val_f1=0.1902 lr=2.89e-04 (5.9s)
+epoch 3/12 loss=0.1237 val_f1=0.3136 lr=2.69e-04 (5.9s)
+epoch 4/12 loss=0.1075 val_f1=0.3142 lr=2.40e-04 (6.0s)
+epoch 5/12 loss=0.0996 val_f1=0.3391 lr=2.05e-04 (5.8s)
+epoch 6/12 loss=0.0935 val_f1=0.3715 lr=1.65e-04 (5.8s)
+epoch 7/12 loss=0.0893 val_f1=0.3504 lr=1.25e-04 (5.8s)
+epoch 8/12 loss=0.0861 val_f1=0.3747 lr=8.66e-05 (5.9s)
+epoch 9/12 loss=0.0826 val_f1=0.3731 lr=5.34e-05 (6.4s)
+epoch 10/12 loss=0.0804 val_f1=0.3643 lr=2.78e-05 (6.6s)
+epoch 11/12 loss=0.0789 val_f1=0.3679 lr=1.15e-05 (6.9s)
+epoch 12/12 loss=0.0780 val_f1=0.3678 lr=6.00e-06 (7.0s)
+{
+  "params": 913544,
+  "kappa": 100,
+  "val_f1": 0.3677581863979849,
+  "zt_top1_hit_rate": 0.0,
+  "zt_topk_hit_rate": 0.0,
+  "zt_fallback_rate": 1.0,
+  "zt_max_suboptimality": 2.535705748222571e-13,
+  "zt_latency_ms_p50": 11.789149983087555
+}
+  ssm   1M kappa=  100 N=   1024 top-k=0.00 fallback=1.00 p50=11.56ms subopt=3.6e-13 speedup(daqp)=0.01
+samples: results\data\h8_scaling_samples.csv
+table:   results\tables\h8_scaling_summary.tex
+figure:  results\figures\h8_scaling_laws.png
+figure:  results\figures\h8_speedup.png
+figure:  results\figures\h8_speedup_factors.png
+worst certified suboptimality over all runs: 3.64e-13
+mean fallback rate: 0.966
+H8 certificate threshold met (max suboptimality <= 1e-10): True

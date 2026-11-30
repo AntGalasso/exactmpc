@@ -1,0 +1,48 @@
+H8 quick sweep: archs=('resnet',) scales=('1M',) kappas=(20,) sizes=(1024,) dataset_size=4096 epochs=6
+=== architecture resnet ===
+C:\Users\Antonio\Desktop\dev tools\python\[Pr] My exact Research\ExactMPC with Planner\exactmpc\exactmpc\src\exactmpc\data\dataset_builder.py:165: UserWarning: The balance properties of Sobol' points require n to be a power of 2.
+  u = sampler.random(count)
+epoch 1/6 loss=0.2154 val_f1=0.5951 lr=2.89e-04 (21.9s)
+epoch 2/6 loss=0.2029 val_f1=0.6025 lr=2.40e-04 (16.0s)
+epoch 3/6 loss=0.1987 val_f1=0.5779 lr=1.65e-04 (19.8s)
+epoch 4/6 loss=0.1963 val_f1=0.5807 lr=8.66e-05 (16.9s)
+epoch 5/6 loss=0.1941 val_f1=0.5783 lr=2.78e-05 (16.2s)
+epoch 6/6 loss=0.1932 val_f1=0.5772 lr=6.00e-06 (17.6s)
+{
+  "params": 1058817,
+  "kappa": 20,
+  "val_f1": 0.5771739130434783,
+  "zt_top1_hit_rate": 0.054945054945054944,
+  "zt_topk_hit_rate": 0.13626373626373625,
+  "zt_fallback_rate": 0.8637362637362638,
+  "zt_max_suboptimality": 2.8155946189505845e-13,
+  "zt_latency_ms_p50": 3.550400026142597
+}
+  resnet   1M kappa=   20 N=   4096 top-k=0.12 fallback=0.88 p50=5.44ms subopt=8.8e-14 speedup(daqp)=0.01
+C:\Users\Antonio\Desktop\dev tools\python\[Pr] My exact Research\ExactMPC with Planner\exactmpc\exactmpc\src\exactmpc\data\dataset_builder.py:165: UserWarning: The balance properties of Sobol' points require n to be a power of 2.
+  u = sampler.random(count)
+epoch 1/6 loss=0.2271 val_f1=0.6105 lr=2.89e-04 (5.1s)
+epoch 2/6 loss=0.2141 val_f1=0.5748 lr=2.40e-04 (4.0s)
+epoch 3/6 loss=0.2071 val_f1=0.6104 lr=1.65e-04 (5.7s)
+epoch 4/6 loss=0.2048 val_f1=0.5918 lr=8.66e-05 (4.8s)
+epoch 5/6 loss=0.2034 val_f1=0.5972 lr=2.78e-05 (4.7s)
+epoch 6/6 loss=0.2022 val_f1=0.6002 lr=6.00e-06 (3.5s)
+{
+  "params": 1058817,
+  "kappa": 20,
+  "val_f1": 0.6002290950744559,
+  "zt_top1_hit_rate": 0.09649122807017543,
+  "zt_topk_hit_rate": 0.21929824561403508,
+  "zt_fallback_rate": 0.7807017543859649,
+  "zt_max_suboptimality": 1.4393942800777238e-13,
+  "zt_latency_ms_p50": 4.041000007418916
+}
+  resnet   1M kappa=   20 N=   1024 top-k=0.10 fallback=0.90 p50=4.45ms subopt=3.9e-14 speedup(daqp)=0.01
+samples: results_h8_4096\data\h8_scaling_samples.csv
+table:   results_h8_4096\tables\h8_scaling_summary.tex
+figure:  results_h8_4096\figures\h8_scaling_laws.png
+figure:  results_h8_4096\figures\h8_speedup.png
+figure:  results_h8_4096\figures\h8_speedup_factors.png
+worst certified suboptimality over all runs: 8.80e-14
+mean fallback rate: 0.894
+H8 certificate threshold met (max suboptimality <= 1e-10): True

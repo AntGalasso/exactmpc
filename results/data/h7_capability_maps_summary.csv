@@ -1,0 +1,2 @@
+plant,samples,found,u_max,z_hi,quantile,eps,samples_with_active_limit,mean_n_active,mean_price,distinct_active_sets,grad_err_mean,grad_err_median,grad_err_max
+double_integrator,300,300,2.4512078741044765,0.025119908599887844,0.6,1e-06,194,0.85,0.05803698491396709,6,3.0437208667095235e-11,8.235566742453848e-12,3.079715926723736e-10

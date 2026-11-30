@@ -1,0 +1,2 @@
+exact_match_rate,kkt_top1_hit_rate,fallback_rate,max_suboptimality,latency_p50_ms,status,samples,weights_magic,api_key_present,gpu_available
+0.97,1.0,1.0,2.7037935100941313e-14,925.3770500072278,BLOCKED,100,unknown,0,0

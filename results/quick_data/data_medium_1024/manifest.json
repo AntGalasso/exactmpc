@@ -1,0 +1,76 @@
+{
+  "preset": "medium",
+  "variant": "pd",
+  "mode": "iid",
+  "n": 14,
+  "kappa": 100,
+  "horizon": 40,
+  "seed": 0,
+  "dataset_size": 1024,
+  "shard_size": 256,
+  "created_unix": 1795788533.15475,
+  "elapsed_s": 0.3909344000276178,
+  "splits": {
+    "train": {
+      "samples": 796,
+      "dropped": 0,
+      "shards": [
+        {
+          "path": "train/shard_0000.npz",
+          "samples": 199,
+          "dropped": 0
+        },
+        {
+          "path": "train/shard_0001.npz",
+          "samples": 199,
+          "dropped": 0
+        },
+        {
+          "path": "train/shard_0002.npz",
+          "samples": 199,
+          "dropped": 0
+        },
+        {
+          "path": "train/shard_0003.npz",
+          "samples": 199,
+          "dropped": 0
+        }
+      ],
+      "us_per_sample": 320.4770100591985
+    },
+    "val": {
+      "samples": 114,
+      "dropped": 0,
+      "shards": [
+        {
+          "path": "val/shard_0000.npz",
+          "samples": 114,
+          "dropped": 0
+        }
+      ],
+      "us_per_sample": 314.8666669802511
+    },
+    "test_id": {
+      "samples": 114,
+      "dropped": 0,
+      "shards": [
+        {
+          "path": "test_id/shard_0000.npz",
+          "samples": 114,
+          "dropped": 0
+        }
+      ],
+      "us_per_sample": 289.18070152908433
+    }
+  },
+  "files": {
+    "train/shard_0000.npz": 319829,
+    "train/shard_0001.npz": 316661,
+    "train/shard_0002.npz": 319849,
+    "train/shard_0003.npz": 323029,
+    "val/shard_0000.npz": 203888,
+    "test_id/shard_0000.npz": 205740
+  },
+  "total_samples": 1024,
+  "total_bytes": 1688996
+}
