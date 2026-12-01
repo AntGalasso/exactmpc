@@ -68,8 +68,9 @@ def fig_h4() -> str:
     ax.set_ylim(0, max(n * 1.12, 1))
 
     ax = axes[1]
-    ax.hist(n_active, bins=np.arange(-0.5, n_active.max() + 1.5, 1.0),
+    ax.hist(n_active, bins=np.arange(-0.5, n_active.max() + 1.5, 1.0), rwidth=0.8,
             color=paper_style.GREEN, alpha=0.85, edgecolor="white")
+    ax.set_xticks([0, 1, 2])
     ax.set_xlabel("active constraints at the exact optimum")
     ax.set_ylabel("samples")
     ax.set_title("activity of the limits")
@@ -100,7 +101,8 @@ def fig_h5() -> str:
 
     ax = axes[1]
     finite_cost = cost[np.isfinite(cost)]
-    ax.hist(np.maximum(finite_cost, 1e-18), bins=30, color=paper_style.GREEN, alpha=0.85)
+    bins = np.logspace(-18, -12, 35)
+    ax.hist(np.maximum(finite_cost, 1e-18), bins=bins, color=paper_style.GREEN, alpha=0.85)
     ax.set_xscale("log")
     ax.set_xlabel(r"cost difference to the exact solver $|c_{\rm DAQP}-c^\star|$")
     ax.set_ylabel("samples")
@@ -121,11 +123,12 @@ def fig_h6() -> str:
                                if int(float(r["kappa"])) == k])) for k in kappas]
         found = [float(np.mean([float(r["found"]) for r in sub
                                 if int(float(r["kappa"])) == k])) for k in kappas]
-        ax.plot(kappas, frac, color=paper_style.PALETTE[i], marker=paper_style.MARKERS[i],
+        ax.plot(kappas, frac, color=paper_style.PALETTE[i], ls="none",
+                marker=paper_style.MARKERS[i], ms=8,
                 label=f"{plant}: candidates visited")
-        ax.plot(kappas, found, color=paper_style.PALETTE[i], ls="--", marker="s",
+        ax.plot(kappas, found, color=paper_style.PALETTE[i], ls="none", marker="s", ms=7,
                 label=f"{plant}: certified")
-    ax.set_xscale("log")
+    ax.set_xticks([3, 4])
     ax.set_yscale("log")
     ax.set_xlabel(r"$\kappa$ (inequality constraints)")
     ax.set_ylabel("fraction of the active-set candidates")
@@ -138,9 +141,9 @@ def fig_h6() -> str:
         kappas = sorted({int(float(r["kappa"])) for r in sub})
         visited = [float(np.median([float(r["visited"]) for r in sub
                                     if int(float(r["kappa"])) == k])) for k in kappas]
-        ax.plot(kappas, visited, color=paper_style.PALETTE[i],
-                marker=paper_style.MARKERS[i], label=plant)
-    ax.set_xscale("log")
+        ax.plot(kappas, visited, color=paper_style.PALETTE[i], ls="none",
+                marker=paper_style.MARKERS[i], ms=8, label=plant)
+    ax.set_xticks([3, 4])
     ax.set_yscale("log")
     ax.set_xlabel(r"$\kappa$")
     ax.set_ylabel("candidates evaluated (median per instance)")

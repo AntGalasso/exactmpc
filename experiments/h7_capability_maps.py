@@ -173,13 +173,18 @@ def main(argv=None) -> int:
                alpha=0.7, label="samples")
     ax.set_yscale("log")
     ax.set_ylim(bottom=max(np.nanmin(errs) * 0.1, 1e-18) if errs.size else 1e-18)
+    ax.set_xticks([0, 1, 2])
     ax.set_xlabel("active constraints at the optimum")
     ax.set_ylabel(r"$\max_i |\partial\Delta/\partial\theta_i - \mathrm{FD}_i|$")
     ax.set_title("envelope gradient vs finite differences")
     ax.legend(loc="lower left")
+    ax.annotate("0 active constraints:\nerror = 0.0 (exact match)", xy=(0.03, 0.97),
+                xycoords="axes fraction", ha="left", va="top", fontsize=7,
+                color=paper_style.BLACK)
 
     ax = axes[1]
-    ax.hist(errs, bins=30, color=paper_style.GREEN, alpha=0.85)
+    bins = np.logspace(-11, np.log10(errs.max()), 30)
+    ax.hist(errs, bins=bins, color=paper_style.GREEN, alpha=0.85)
     ax.set_xscale("log")
     ax.set_xlabel(r"gradient error (max over $\theta$ directions)")
     ax.set_ylabel("samples")

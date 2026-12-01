@@ -301,6 +301,7 @@ def main(argv=None) -> int:
     ax.set_xticklabels([r["contour"] for r in rows])
     ax.set_ylabel("traversal time (s)")
     ax.set_title("closed-loop traversal time")
+    ax.set_ylim(0, 10.5)
     ax.legend(loc="upper left")
 
     ax = axes[1]
