@@ -1,0 +1,53 @@
+==============================================================================
+FIGURES
+==============================================================================
+  [ok ] h1_certificates                    png=  137.2 kB pdf=yes dpi=299.9994 pixel_var=1782.3
+  [ok ] h2_training                        png=  202.1 kB pdf=yes dpi=299.9994 pixel_var=1599.0
+  [ok ] h3_planner_vs_scheduling           png=  200.4 kB pdf=yes dpi=299.9994 pixel_var=4542.4
+  [ok ] h4_safety_by_construction          png=   94.6 kB pdf=yes dpi=299.9994 pixel_var=3635.0
+  [ok ] h5_singular_case                   png=  109.4 kB pdf=yes dpi=299.9994 pixel_var=3727.3
+  [ok ] h6_pruning                         png=  125.4 kB pdf=yes dpi=299.9994 pixel_var=1292.8
+  [ok ] h7_capability_maps                 png=  124.5 kB pdf=yes dpi=299.9994 pixel_var=1741.4
+  [ok ] h8_scaling_laws                    png=  133.2 kB pdf=yes dpi=299.9994 pixel_var=3094.0
+  [ok ] h8_speedup                         png=   60.3 kB pdf=yes dpi=299.9994 pixel_var=4855.4
+
+==============================================================================
+CSV FILES (NaN / non-finite counts and aggregate statistics)
+==============================================================================
+  [ok ] h1_certificates.csv                rows=  4000 numeric_cols=16 non_finite_values=0
+  [ok ] h1_certificates_summary.csv        rows=     2 numeric_cols= 0 non_finite_values=0
+  [ok ] h2_gradient_check.csv              rows=    12 numeric_cols= 5 non_finite_values=0
+  [ok ] h2_summary.csv                     rows=     4 numeric_cols= 9 non_finite_values=0
+  [ok ] h2_training.csv                    rows=    37 numeric_cols= 4 non_finite_values=0
+  [ok ] h3_planner_vs_scheduling.csv       rows=     3 numeric_cols= 7 non_finite_values=0
+  [ok ] h4_safety_by_construction.csv      rows=   300 numeric_cols= 4 non_finite_values=0
+  [ok ] h5_singular_case.csv               rows=   200 numeric_cols=12 non_finite_values=0
+  [ok ] h6_pruning.csv                     rows=  4000 numeric_cols= 8 non_finite_values=0
+  [ok ] h7_capability_maps.csv             rows=   300 numeric_cols= 5 non_finite_values=0
+  [ok ] h7_capability_maps_summary.csv     rows=     1 numeric_cols= 0 non_finite_values=0
+  [ok ] h8_adaption_oracle.csv             rows=     1 numeric_cols= 0 non_finite_values=0
+  [ok ] h8_adaption_oracle_samples.csv     rows=    12 numeric_cols=15 non_finite_values=0
+  [ok ] h8_scaling_samples.csv             rows=     7 numeric_cols=28 non_finite_values=0
+
+==============================================================================
+LATEX TABLES
+==============================================================================
+  [ok ] h8_scaling_summary.tex                993 B  8 rows
+
+==============================================================================
+HEADLINE METRICS (from the CSVs, not typed by hand)
+==============================================================================
+  h1_found_total: 4000
+  h1_samples_total: 4000
+  h1_worst_primal: 3.637978807091713e-12
+  h1_worst_stationarity: 6.661338147750939e-16
+  h1_worst_complementarity: 6.240309799738762e-16
+  h1_worst_rel_gap: 3.024802630591239e-13
+  h1_us_per_sample_max: 1.5127499937079847
+  h2: {'arm': 'exact', 'epochs': 150.0, 'lr': 0.003, 'loss_initial': 2.235547401019567, 'loss_final': 0.00012808952073953029, 'epochs_to_loss_1e-3': 60.0, 'grad_cosine_vs_fd': 1.0000000000000002, 'loss_reduction_pct': 99.99427032857004, 'rel_dist_to_true_W': 0.06407308516977084, 'train_time_s': 2.225689599988982}
+  h3: {'contour': 'circle', 'topp_time': 6.175197977851132, 'planner_time': 6.7, 'time_delta_pct': 8.498545698958957, 'topp_feasible': 1.0, 'planner_feasible': 1.0, 'max_constraint_violation': 0.0, 'tracking_error': 0.09910300319987196}
+  h7: {'plant': 'double_integrator', 'samples': 300.0, 'found': 300.0, 'u_max': 2.4512078741044765, 'z_hi': 0.025119908599887844, 'quantile': 0.6, 'eps': 1e-06, 'samples_with_active_limit': 194.0, 'mean_n_active': 0.85, 'mean_price': 0.05803698491396709, 'distinct_active_sets': 6.0, 'grad_err_mean': 3.0437208667095235e-11, 'grad_err_median': 8.235566742453848e-12, 'grad_err_max': 3.079715926723736e-10}
+
+==============================================================================
+figures: 9/9 ok, csv: 14, tables: 1, failures: 0
+AUDIT PASSED

@@ -1,29 +1,48 @@
 {
-  "status": "BLOCKED",
-  "measured": {
-    "exact_match_rate": 0.97,
-    "kkt_top1_hit_rate": 1.0,
-    "max_suboptimality": 2.7037935100941313e-14,
-    "exact_solve_p50_ms": 925.3770500072278,
-    "samples": 100
+  "status": "MODEL_MEASURED",
+  "environment": {
+    "torch": "2.15.0+cpu",
+    "cuda": false,
+    "device": "cpu",
+    "dtype": "bfloat16",
+    "loaded_as": "AutoModelForImageTextToText"
   },
-  "blocked_metrics": [
-    "model_exact_match_rate",
-    "model_kkt_top1_hit_rate",
-    "model_latency_p50_ms"
-  ],
-  "blockers": {
-    "weights_path": "results\\models\\adaption_qwen2b\\checkpoint.tgz",
-    "weights_bytes": 44226658,
-    "weights_magic": "unknown",
-    "weights_usable": false,
-    "api_key_present": false,
-    "gpu_available": false,
-    "torchline": "torch 2.15.0+cpu (CUDA not available on this machine)"
+  "adapter": {
+    "dir": "results/models/adaption_qwen2b/extracted",
+    "r": 16,
+    "lora_alpha": 32,
+    "base_model_name_or_path": "togethercomputer/Qwen3.5-2B",
+    "resolved_base": "C:\\Users\\Antonio\\Desktop\\dev tools\\python\\[Pr] My exact Research\\ExactMPC with Planner\\exactmpc\\exactmpc\\results\\models\\base_qwen35_2b",
+    "note": "adapter_config.json points at togethercomputer/* (401 publicly); using Qwen/*; local snapshot in results/models/base_qwen35_2b"
   },
-  "to_unblock": [
-    "provide a readable Adaption checkpoint (results/models/adaption_qwen2b/) or set ADAPTION_API_KEY and run scripts/launch_adaption.py",
-    "rerun: python experiments/h8_eval_adaption_oracle.py --samples 100 --model"
-  ],
-  "note": "fallback_rate is 1.0 and latency_p50_ms is the exact-enumeration latency because no detector is loaded: the numbers describe the fallback path that actually ran, not a model prediction."
+  "protocol": {
+    "samples": 12,
+    "seed": 999,
+    "family": "train",
+    "max_new_tokens": 128,
+    "do_sample": false,
+    "max_active_cap": 0,
+    "held_out": "same (P, G) family as the training export, theta from a disjoint Sobol seed; no training theta is reused",
+    "exact_match": "certified prediction vs exact reference active set",
+    "suboptimality": "relative objective gap of the used answer vs the exact reference optimum",
+    "fallback": "exact reference solve when the KKT certificate fails",
+    "truncated": true,
+    "note": "stopped at a sample boundary; every completed sample is in the CSV and the aggregate describes exactly those"
+  },
+  "metrics": {
+    "parse_success_rate": 1.0,
+    "exact_match_rate": 0.0,
+    "kkt_top1_hit_rate": 0.0,
+    "fallback_rate": 1.0,
+    "max_suboptimality": 0.0,
+    "latency_p50_ms": 349972.95149999997,
+    "oracle_latency_p50_ms": 349938.5695,
+    "cert_latency_p50_ms": 27.03485,
+    "oracle_ms_per_sample": 345327.8700833333
+  },
+  "blocked_metrics": [],
+  "artifacts": {
+    "checkpoint_tgz_magic": "unknown",
+    "checkpoint_tgz_note": "the tgz could not be opened; the usable weights are the extracted LoRA adapter"
+  }
 }

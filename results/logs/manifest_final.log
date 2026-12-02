@@ -1,0 +1,12 @@
+manifest: C:\Users\Antonio\Desktop\dev tools\python\[Pr] My exact Research\ExactMPC with Planner\exactmpc\exactmpc\results\PAPER_RESULTS_MANIFEST.json
+table:    C:\Users\Antonio\Desktop\dev tools\python\[Pr] My exact Research\ExactMPC with Planner\exactmpc\exactmpc\results\ALL_RESULTS_TABLE.md
+overall status: PARTIAL_NEEDS_GPU
+  H1             COMPLETE_FOR_PAPER   2 csv, 2 figure files, 1 gap(s)
+  H2             COMPLETE_FOR_PAPER   3 csv, 2 figure files, 1 gap(s)
+  H3             COMPLETE_FOR_PAPER   1 csv, 2 figure files, 1 gap(s)
+  H4             COMPLETE_FOR_PAPER   1 csv, 2 figure files, 0 gap(s)
+  H5             COMPLETE_FOR_PAPER   1 csv, 2 figure files, 0 gap(s)
+  H6             COMPLETE_FOR_PAPER   1 csv, 2 figure files, 0 gap(s)
+  H7             COMPLETE_FOR_PAPER   2 csv, 2 figure files, 1 gap(s)
+  H8             PARTIAL_NEEDS_GPU    1 csv, 4 figure files, 2 gap(s)
+  H8-Adaption    COMPLETE_FOR_PAPER   3 csv, 0 figure files, 4 gap(s)

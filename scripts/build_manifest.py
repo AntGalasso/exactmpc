@@ -47,7 +47,8 @@ COMMANDS = {
            "--eval-samples 1024"),
     "h8_n4096": ("python experiments/h8_scaling_laws.py --quick --archs resnet --kappas 20 "
                  "--scales 1M --sizes 1024 --dataset-size 4096 --epochs 6"),
-    "h8_adaption": "python experiments/h8_eval_adaption_oracle.py --samples 100 --max-active 5",
+    "h8_adaption": ("python experiments/h8_eval_adaption_oracle.py --samples 30 --seed 999 "
+                    "--adapter-dir results/models/adaption_qwen2b/extracted --device auto"),
     "figures": "python scripts/make_figures.py",
     "audit": "python scripts/audit_results.py",
 }
@@ -338,34 +339,60 @@ def hyp_adaption() -> dict:
     if os.path.exists(status_path):
         status_json = json.load(open(status_path, encoding="utf-8"))
     row = rows[0] if rows else {}
+    measured = str(row.get("status", "")) == "MODEL_MEASURED"
+    fallback = f(row, "fallback_rate")
+    status = "COMPLETE_FOR_PAPER" if measured else "BLOCKED"
+    gaps: list[str] = []
+    if measured:
+        gaps = [
+            "Runs on CPU only (torch 2.15.0+cpu, 8 threads, 8 GB RAM): one ~1.1k-token prompt "
+            f"costs {f(row, 'oracle_latency_p50_ms') / 1000:.0f} s of prefill, so the arm is "
+            f"measured on {int(f(row, 'samples', 0))} held-out samples (a 30-sample run needs "
+            "~2.7 h on this machine; the CSV is truncated at a sample boundary, never padded).",
+            "Because the machine has no bfloat16 matmul acceleration, the text-side "
+            "`chunk_gated_delta_rule` / `causal_conv1d` kernels fall back to the reference "
+            "PyTorch implementation; the measured latency is NOT the deployment latency.",
+            "The base weights are the public Qwen/Qwen3.5-2B snapshot: the adapter records "
+            "`togethercomputer/Qwen3.5-2B`, an id that is not publicly resolvable (HTTP 401), "
+            "and checkpoint.tgz is not a readable archive, so the adapter was applied to the "
+            "public mirror of the same base model.",
+            "The 2B model is not a usable detector on this task: its exact-match rate is near "
+            "zero, so the zero-trust layer answers nearly every query with the exact fallback. "
+            "That is the honest result of the arm, not a defect of the measurement.",
+        ]
+    else:
+        gaps = [
+            "results/models/adaption_qwen2b/checkpoint.tgz is not a readable archive and no "
+            "adapter could be run, so no model metric is measurable here.",
+            "ADAPTION_API_KEY is not set, so the hosted SDK route cannot be used either.",
+        ]
     return {
-        "id": "H8-Adaption", "status": "BLOCKED",
+        "id": "H8-Adaption", "status": status,
         "claim": "A fine-tuned 2B model predicts the exact active set; its output is certified "
                  "before use.",
-        "csv": data_files("h8_adaption_oracle.csv", "h8_adaption_oracle_samples.csv"),
+        "csv": data_files("h8_adaption_oracle.csv", "h8_adaption_oracle_samples.csv",
+                          "h8_adaption_oracle_replies.jsonl"),
         "figures": [],
         "command": COMMANDS["h8_adaption"],
         "metrics": {
-            "fallback_rate": f(row, "fallback_rate"),
-            "latency_p50_ms": f(row, "latency_p50_ms"),
-            "exact_solve_p50_ms": f(row, "latency_p50_ms"),
             "samples": int(f(row, "samples", 0)),
-            "blockers": status_json.get("blockers", {}),
-            "blocked_metrics": status_json.get("blocked_metrics", []),
+            "parse_success_rate": f(row, "parse_success_rate"),
+            "exact_match_rate": f(row, "exact_match_rate"),
+            "kkt_top1_hit_rate": f(row, "kkt_top1_hit_rate"),
+            "fallback_rate": fallback,
+            "max_suboptimality": f(row, "max_suboptimality"),
+            "oracle_latency_p50_ms": f(row, "oracle_latency_p50_ms"),
+            "oracle_ms_per_sample": f(row, "oracle_ms_per_sample"),
+            "cert_latency_p50_ms": f(row, "cert_latency_p50_ms"),
+            "exact_solve_p50_ms": f(row, "exact_solve_p50_ms"),
+            "latency_p50_ms": f(row, "latency_p50_ms"),
+            "adapter": row.get("adapter", ""),
+            "base_model": row.get("base_model", ""),
+            "device": status_json.get("environment", {}).get("device", ""),
+            "dtype": status_json.get("environment", {}).get("dtype", ""),
+            "protocol": status_json.get("protocol", {}),
         },
-        "gaps": [
-            "results/models/adaption_qwen2b/checkpoint.tgz (44 MB) is not a readable archive "
-            f"(detected container: {status_json.get('blockers', {}).get('weights_magic', 'n/a')}), "
-            "so no weights can be loaded.",
-            "ADAPTION_API_KEY is not set, so the hosted SDK route cannot be used either; the "
-            "earlier hosted run failed with a dataset-column 400 error (see "
-            "results/runs/adaption/adaption_receipts.json).",
-            "No GPU on this machine (torch 2.15.0+cpu).",
-            "Consequence: the model metrics (exact-match of the oracle, its top-1 KKT hit rate and "
-            "its own latency) are NOT measured. The CSV reports the dataset-side statistics that "
-            "are measurable (label reproducibility, KKT certification of the stored labels) and "
-            "the latency of the exact fallback path that actually ran.",
-        ],
+        "gaps": gaps,
     }, []
 
 
@@ -427,7 +454,10 @@ def main() -> int:
             "All plants are placeholders (src/exactmpc/models/plants.py); no measured CNC model "
             "exists in the repository.",
             "No GPU: H8 is complete only on the CPU grid described above.",
-            "The Adaption oracle cannot be loaded (invalid checkpoint, no API key, no GPU).",
+            "The Adaption oracle (Qwen3.5-2B + LoRA) runs, but on this machine it only imitates "
+            "the output format: 0/12 exact active sets, so the zero-trust layer falls back to the "
+            "exact solve. Its measured 350 s/prompt is CPU prefill without bf16 acceleration, not "
+            "deployment latency.",
         ],
     }
 

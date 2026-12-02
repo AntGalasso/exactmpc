@@ -4,3 +4,6 @@ __pycache__/
 .pytest_cache/
 *.egg-info/
 .bus/
+
+# large local base weights for the H8-Adaption arm (downloaded, not source)
+results/models/base_qwen35_2b/

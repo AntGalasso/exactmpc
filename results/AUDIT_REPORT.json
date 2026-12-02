@@ -32,12 +32,12 @@
       "figure": "h3_planner_vs_scheduling",
       "png": true,
       "pdf": true,
-      "bytes": 205175,
-      "pixel_var": 4542.367847375133,
+      "bytes": 207012,
+      "pixel_var": 4257.430183938997,
       "dpi": 299.9994,
       "ok": true,
       "size": [
-        2860,
+        2861,
         1056
       ],
       "source_csv": "h3_planner_vs_scheduling.csv"
@@ -46,8 +46,8 @@
       "figure": "h4_safety_by_construction",
       "png": true,
       "pdf": true,
-      "bytes": 96858,
-      "pixel_var": 3634.974640354127,
+      "bytes": 92431,
+      "pixel_var": 3447.5243409960626,
       "dpi": 299.9994,
       "ok": true,
       "size": [
@@ -60,12 +60,12 @@
       "figure": "h5_singular_case",
       "png": true,
       "pdf": true,
-      "bytes": 112038,
-      "pixel_var": 3727.3048167621414,
+      "bytes": 111023,
+      "pixel_var": 1915.035304567689,
       "dpi": 299.9994,
       "ok": true,
       "size": [
-        2741,
+        2739,
         1027
       ],
       "source_csv": "h5_singular_case.csv"
@@ -74,12 +74,12 @@
       "figure": "h6_pruning",
       "png": true,
       "pdf": true,
-      "bytes": 128389,
-      "pixel_var": 1292.8089258133216,
+      "bytes": 123966,
+      "pixel_var": 1318.7147062076067,
       "dpi": 299.9994,
       "ok": true,
       "size": [
-        2731,
+        2738,
         1026
       ],
       "source_csv": "h6_pruning.csv"
@@ -88,8 +88,8 @@
       "figure": "h7_capability_maps",
       "png": true,
       "pdf": true,
-      "bytes": 127487,
-      "pixel_var": 1741.3780097789966,
+      "bytes": 121723,
+      "pixel_var": 2547.6551738492203,
       "dpi": 299.9994,
       "ok": true,
       "size": [
@@ -202,9 +202,9 @@
     },
     {
       "file": "h8_adaption_oracle_samples.csv",
-      "rows": 100,
-      "columns": 4,
-      "non_finite": 3
+      "rows": 12,
+      "columns": 15,
+      "non_finite": 0
     },
     {
       "file": "h8_scaling_samples.csv",
@@ -992,30 +992,19 @@
       "max": 3.079715926723736e-10,
       "nan": 0
     },
-    "h8_adaption_oracle_samples.csv::index": {
-      "count": 100,
-      "mean": 522.48,
-      "median": 530.0,
-      "std": 287.38303638176,
-      "p95": 961.55,
-      "p99": 1019.02,
-      "min": 2.0,
-      "max": 1021.0,
-      "nan": 0
-    },
-    "h8_adaption_oracle_samples.csv::exact_match": {
-      "count": 100,
-      "mean": 0.97,
-      "median": 1.0,
-      "std": 0.17058722109231983,
-      "p95": 1.0,
-      "p99": 1.0,
+    "h8_adaption_oracle_samples.csv::sample_idx": {
+      "count": 12,
+      "mean": 5.5,
+      "median": 5.5,
+      "std": 3.452052529534663,
+      "p95": 10.45,
+      "p99": 10.89,
       "min": 0.0,
-      "max": 1.0,
+      "max": 11.0,
       "nan": 0
     },
-    "h8_adaption_oracle_samples.csv::kkt": {
-      "count": 100,
+    "h8_adaption_oracle_samples.csv::parse_ok": {
+      "count": 12,
       "mean": 1.0,
       "median": 1.0,
       "std": 0.0,
@@ -1025,16 +1014,148 @@
       "max": 1.0,
       "nan": 0
     },
-    "h8_adaption_oracle_samples.csv::gap": {
-      "count": 97,
-      "mean": 2.5511978788181015e-15,
-      "median": 8.857357202896166e-16,
-      "std": 4.527680138710573e-15,
-      "p95": 9.725553695716349e-15,
-      "p99": 2.3332994776249724e-14,
+    "h8_adaption_oracle_samples.csv::exact_match": {
+      "count": 12,
+      "mean": 0.0,
+      "median": 0.0,
+      "std": 0.0,
+      "p95": 0.0,
+      "p99": 0.0,
       "min": 0.0,
-      "max": 2.7037935100941313e-14,
-      "nan": 3
+      "max": 0.0,
+      "nan": 0
+    },
+    "h8_adaption_oracle_samples.csv::kkt_top1_certified": {
+      "count": 12,
+      "mean": 0.0,
+      "median": 0.0,
+      "std": 0.0,
+      "p95": 0.0,
+      "p99": 0.0,
+      "min": 0.0,
+      "max": 0.0,
+      "nan": 0
+    },
+    "h8_adaption_oracle_samples.csv::used_fallback": {
+      "count": 12,
+      "mean": 1.0,
+      "median": 1.0,
+      "std": 0.0,
+      "p95": 1.0,
+      "p99": 1.0,
+      "min": 1.0,
+      "max": 1.0,
+      "nan": 0
+    },
+    "h8_adaption_oracle_samples.csv::oracle_latency_ms": {
+      "count": 12,
+      "mean": 345327.8700833333,
+      "median": 349938.5695,
+      "std": 45405.91350220336,
+      "p95": 408845.0317,
+      "p99": 409198.67994,
+      "min": 261242.689,
+      "max": 409287.092,
+      "nan": 0
+    },
+    "h8_adaption_oracle_samples.csv::cert_latency_ms": {
+      "count": 12,
+      "mean": 27.13276666666667,
+      "median": 27.03485,
+      "std": 1.9488336504746173,
+      "p95": 30.257849999999998,
+      "p99": 30.95173,
+      "min": 24.422,
+      "max": 31.1252,
+      "nan": 0
+    },
+    "h8_adaption_oracle_samples.csv::fallback_latency_ms": {
+      "count": 12,
+      "mean": 18.013675000000003,
+      "median": 8.28695,
+      "std": 32.10506610765464,
+      "p95": 61.701074999999925,
+      "p99": 111.88109500000007,
+      "min": 7.0186,
+      "max": 124.4261,
+      "nan": 0
+    },
+    "h8_adaption_oracle_samples.csv::total_latency_ms": {
+      "count": 12,
+      "mean": 345373.01649999997,
+      "median": 349972.95149999997,
+      "std": 45401.27000322856,
+      "p95": 408884.383,
+      "p99": 409236.075,
+      "min": 261275.393,
+      "max": 409323.998,
+      "nan": 0
+    },
+    "h8_adaption_oracle_samples.csv::suboptimality": {
+      "count": 12,
+      "mean": 0.0,
+      "median": 0.0,
+      "std": 0.0,
+      "p95": 0.0,
+      "p99": 0.0,
+      "min": 0.0,
+      "max": 0.0,
+      "nan": 0
+    },
+    "h8_adaption_oracle_samples.csv::primal_viol": {
+      "count": 12,
+      "mean": 1.5640469605562515,
+      "median": 1.2425593034040245,
+      "std": 1.2691039173498253,
+      "p95": 4.175750919819671,
+      "p99": 4.390135314222667,
+      "min": 0.32522286137606404,
+      "max": 4.443731412823416,
+      "nan": 0
+    },
+    "h8_adaption_oracle_samples.csv::stationarity": {
+      "count": 12,
+      "mean": 2.455211959665841e-15,
+      "median": 2.518818487118324e-15,
+      "std": 1.2878639218639265e-15,
+      "p95": 4.29239976895701e-15,
+      "p99": 4.988509605396985e-15,
+      "min": 3.885780586188048e-16,
+      "max": 5.162537064506978e-15,
+      "nan": 0
+    },
+    "h8_adaption_oracle_samples.csv::n_pred": {
+      "count": 12,
+      "mean": 3.4166666666666665,
+      "median": 3.0,
+      "std": 0.49300664859163473,
+      "p95": 4.0,
+      "p99": 4.0,
+      "min": 3.0,
+      "max": 4.0,
+      "nan": 0
+    },
+    "h8_adaption_oracle_samples.csv::n_true": {
+      "count": 12,
+      "mean": 3.5,
+      "median": 3.0,
+      "std": 1.0408329997330663,
+      "p95": 5.449999999999999,
+      "p99": 5.890000000000001,
+      "min": 2.0,
+      "max": 6.0,
+      "nan": 0
+    },
+    "h8_adaption_oracle_samples.csv::reply_chars": {
+      "count": 12,
+      "mean": 133.75,
+      "median": 124.5,
+      "std": 12.056291580194411,
+      "p95": 148.0,
+      "p99": 148.0,
+      "min": 123.0,
+      "max": 148.0,
+      "nan": 0
     },
     "h8_scaling_samples.csv::params": {
       "count": 7,

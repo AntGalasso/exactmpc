@@ -1,2 +1,2 @@
-exact_match_rate,kkt_top1_hit_rate,fallback_rate,max_suboptimality,latency_p50_ms,status,samples,weights_magic,api_key_present,gpu_available
-0.97,1.0,1.0,2.7037935100941313e-14,925.3770500072278,BLOCKED,100,unknown,0,0
+status,samples,parse_success_rate,exact_match_rate,kkt_top1_hit_rate,fallback_rate,max_suboptimality,latency_p50_ms,oracle_latency_p50_ms,cert_latency_p50_ms,exact_solve_p50_ms,oracle_ms_per_sample,adapter,base_model,device,dtype,loaded_as,seed,family,max_new_tokens,weights_magic,blocker
+MODEL_MEASURED,12,1.0,0.0,0.0,1.0,0.0,349972.95149999997,349938.5695,27.03485,8.28695,345327.8700833333,results/models/adaption_qwen2b/extracted,results/models/base_qwen35_2b,cpu,bfloat16,AutoModelForImageTextToText,999,train,128,unknown,

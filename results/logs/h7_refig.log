@@ -1,0 +1,7 @@
+plant=double_integrator samples=300 found=300 u_max=2.451 z_hi=0.025 (quantile 0.6)
+  samples with a binding limit: 194/300 (mean n_active 0.85, 6 distinct active sets)
+  mean price 5.804e-02
+  |dDelta/dtheta - FD|: mean 3.044e-11 median 8.236e-12 max 3.080e-10
+csv: C:\Users\Antonio\Desktop\dev tools\python\[Pr] My exact Research\ExactMPC with Planner\exactmpc\exactmpc\results\data\h7_capability_maps.csv
+summary: C:\Users\Antonio\Desktop\dev tools\python\[Pr] My exact Research\ExactMPC with Planner\exactmpc\exactmpc\results\data\h7_capability_maps_summary.csv
+H7 verdict: SUPPORT (found 300/300, active 194/300, mean grad error 3.04e-11 vs threshold 1e-5)

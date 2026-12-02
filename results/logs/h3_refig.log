@@ -1,0 +1,6 @@
+circle     TOPP   6.18s feasible=1 | planner+MPC   6.70s (  +8.5%) | viol 0.0e+00 | RMS track 0.099 | planner fit r=0.021
+square     TOPP   8.51s feasible=1 | planner+MPC   8.90s (  +4.6%) | viol 0.0e+00 | RMS track 0.099 | planner fit r=0.851
+lemniscate TOPP   6.80s feasible=1 | planner+MPC   7.20s (  +5.9%) | viol 0.0e+00 | RMS track 0.059 | planner fit r=0.790
+csv: C:\Users\Antonio\Desktop\dev tools\python\[Pr] My exact Research\ExactMPC with Planner\exactmpc\exactmpc\results\data\h3_planner_vs_scheduling.csv
+figure: C:\Users\Antonio\Desktop\dev tools\python\[Pr] My exact Research\ExactMPC with Planner\exactmpc\exactmpc\results\figures\h3_planner_vs_scheduling.png
+H3 sanity (TOPP feasible everywhere, planner within 60% of TOPP): True

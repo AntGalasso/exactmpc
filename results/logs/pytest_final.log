@@ -1,0 +1,20 @@
+C:\Users\Antonio\Desktop\dev tools\python\[Pr] My exact Research\ExactMPC with Planner\exactmpc\exactmpc\.venv\Lib\site-packages\pytest_asyncio\plugin.py:306: PytestDeprecationWarning: The configuration option "asyncio_default_fixture_loop_scope" is unset.
+The event loop scope for asynchronous fixtures will default to the fixture scope. Future versions of pytest-asyncio will default the loop scope for asynchronous fixtures to "function" scope. Set the default fixture loop scope explicitly in order to avoid unexpected behavior in the future. Valid fixture loop scopes are: "function", "class", "module", "package", "session". Set it to "fixture-scope" to keep the current behavior.
+
+  warnings.warn(PytestDeprecationWarning(_DEFAULT_FIXTURE_LOOP_SCOPE_UNSET))
+........................................................................ [ 59%]
+.................................................                        [100%]
+============================== warnings summary ===============================
+tests/test_cluster_pipeline.py::test_single_process_training_writes_metrics_and_summary
+tests/test_cluster_pipeline.py::test_dry_run_validates_manifests_and_trains_one_epoch
+tests/test_dataset_builder.py::test_sobol_plus_walk_stays_in_box
+tests/test_dataset_builder.py::test_build_dataset_produces_certified_splits
+tests/test_dataset_builder.py::test_ood_split_is_a_different_qp_and_at_the_box_corners
+tests/test_dataset_builder.py::test_parallel_generation_matches_serial_count
+tests/test_dataset_builder.py::test_streaming_reader_features_and_batch
+tests/test_dataset_builder.py::test_manifest_is_json_serialisable
+  C:\Users\Antonio\Desktop\dev tools\python\[Pr] My exact Research\ExactMPC with Planner\exactmpc\exactmpc\src\exactmpc\data\dataset_builder.py:165: UserWarning: The balance properties of Sobol' points require n to be a power of 2.
+    u = sampler.random(count)
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+121 passed, 8 warnings in 29.10s
