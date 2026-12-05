@@ -1,81 +1,81 @@
 # ExactMPC: Zero-Trust Active-Set Detection & KKT Certification for Parametric Quadratic Programming
 
-**ExactMPC** è un framework per l'accelerazione della risoluzione di problemi di **Programmazione Quadratica Parametrica (pQP)** nel **Model Predictive Control (MPC)** tramite rilevamento neurale dell'insieme attivo (*active-set detection*) accoppiato a una **certificazione KKT esatta a posteriori** (*Zero-Trust*) e a un **fallback deterministico** verso risolutori QP classici.
+**ExactMPC** is a framework for accelerating **parametric Quadratic Programming (pQP)** in **Model Predictive Control (MPC)** via neural active-set detection paired with **post-hoc exact Karush–Kuhn–Tucker (KKT) certification** (*Zero-Trust*) and **deterministic fallback** to classical exact QP solvers.
 
-L'idea centrale nasce da una constatazione pratica nel controllo numerico in tempo reale:
-- I risolutori QP standard (come OSQP, DAQP, Clarabel o algoritmi di *active-set*/*interior-point*) dedicano gran parte del tempo computazionale all'identificazione combinatoria del sottoinsieme di vincoli attivi $\mathcal{W}^*(\theta)$ al punto ottimo.
-- Una rete neurale addestrata a predire direttamente il controllo $u^*(\theta)$ o l'insieme attivo $\mathcal{W}^*(\theta)$ può essere molto rapida in inferenza, ma **non offre garanzie formali** su ammissibilità primale/duale o ottimalità globale, soprattutto fuori distribuzione o ad alta dimensionalità.
-- **ExactMPC** adotta un approccio **Zero-Trust**: il modello neurale propone un fascio ordinato di candidati combinatori (**Top-$K$**), ma **nessuna predizione viene accettata sulla fiducia**. Ogni candidato viene verificato tramite condizioni **KKT** rigorose; se nessun candidato supera la certificazione, il sistema ripiega su un risolutore esatto.
+The core motivation stems from a practical bottleneck in real-time optimal control:
+- Standard QP solvers (such as OSQP, DAQP, Clarabel, or active-set / interior-point methods) spend most of their runtime searching combinatorially over candidate constraint subsets to identify the optimal active set $\mathcal{W}^*(\theta)$.
+- A neural network trained to predict control inputs $u^*(\theta)$ or active sets $\mathcal{W}^*(\theta)$ directly can run rapidly at inference time, but **provides no formal guarantees** on primal/dual feasibility or global optimality—especially out of distribution or at high constraint counts.
+- **ExactMPC** enforces a **Zero-Trust** design: the neural model proposes an ordered beam of combinatorial active-set candidates (**Top-$K$**), but **no prediction is trusted blindly**. Every candidate is checked against exact **KKT** conditions; if no candidate in the beam passes certification, execution deterministically falls back to an exact solver.
 
 ---
 
-## 1. Architettura Concettuale e Pipeline Zero-Trust
+## 1. Conceptual Architecture & Zero-Trust Pipeline
 
-A ogni passo di controllo, dato il parametro di stato $\theta$, si considera il problema QP parametrico:
+At each control step, given parameter vector $\theta$, consider the parametric quadratic program:
 
 $$\min_{u} \; \frac{1}{2} u^T P u + q(\theta)^T u \quad \text{s.t.} \quad G u \le h(\theta)$$
 
-dove:
-- $P \succeq 0$ è la matrice del costo quadratico,
-- $q(\theta)$ e $h(\theta)$ dipendono dal parametro $\theta$,
-- $\kappa$ indica il numero di vincoli considerati nel problema / nella rappresentazione del rilevatore.
+where:
+- $P \succeq 0$ is the quadratic cost matrix,
+- $q(\theta)$ and $h(\theta)$ are parameterized by $\theta$,
+- $\kappa$ denotes the constraint count / detector output dimension.
 
-### Flusso di esecuzione in 4 fasi
-1. **Costruzione delle feature dei vincoli (`ConstraintFeatureBuilder`):** a partire dall'istanza $(P, G)$ e dai vettori $(q(\theta), h(\theta))$, vengono costruite le feature per ciascun vincolo.
-2. **Predizione dei logit e generazione del fascio Top-$K$:** una rete neurale (`resnet`, `transformer` o `ssm`) produce un logit per ciascun vincolo. Da tali punteggi vengono estratti fino a $K$ candidati di insieme attivo (`topk`, nell'attuale sweep `topk=8`).
-3. **Certificazione KKT esatta:** il certificatore verifica per i candidati l'ammissibilità primale, la non-negatività dei moltiplicatori duali associati ai vincoli attivi e le condizioni di stazionarietà/complementarità KKT entro tolleranze numeriche strette.
-4. **Fallback deterministico:** se un candidato è certificato come ottimo globale, viene restituito con subottimalità a livello di precisione di macchina ($\sim 10^{-13}\text{–}10^{-11}$). In caso contrario (`zt_fallback_rate`), il controllo passa al risolutore esatto di riferimento, preservando la sicurezza e l'ottimalità.
-
----
-
-## 2. Evoluzione Sperimentale e Ottimizzazioni Sistemistiche (2× Tesla T4)
-
-Durante la campagna sperimentale su **Kaggle (2× NVIDIA Tesla T4)** sono emersi e stati risolti diversi colli di bottiglia critici sia a livello di **throughput computazionale** sia di **stabilità dell'addestramento** e **aggregazione dei risultati**.
-
-### 2.1 Dalla lettura da disco alla RAM Feature Cache (`FeatureDataset`)
-- **Problema iniziale:** `FeatureDataset.__getitem__` leggeva i campioni dagli shard su disco e ricalcolava le feature tramite `ConstraintFeatureBuilder.build(...)` a ogni epoca su un singolo thread (`num_workers=0`), tenendo la GPU sottoutilizzata e portando la durata di un'epoca intorno ai **25–40 secondi**.
-- **Soluzione:** pre-caricamento degli split (`train` e `val`) in **RAM** con salvataggio in cache tensoriale su disco (`_feat_cache_<split>_<n>.pt`) e `pin_memory=True` quando CUDA è disponibile.
-- **Impatto:** i tempi per epoca su $\kappa=20$ e $\kappa=100$ sono scesi a **`0.6–3.0 s`** (fino a $\sim 30\times$ più veloci rispetto alle fasi iniziali lente), rendendo praticabile un'esplorazione ampia su più architetture e scale.
-
-### 2.2 Precisione mista (`fp16` + `GradScaler`) e isolamento multi-GPU
-- Le schede **Tesla T4** non dispongono del supporto nativo `bf16` come architetture più recenti, per cui i run sono stati configurati su **`fp16`** con `torch.amp.GradScaler("cuda", enabled=...)` per mantenere stabile l'aggiornamento dei gradienti in mixed precision.
-- Per sfruttare entrambe le T4 senza collisioni di porte o contese sulle risorse, lo sweep è stato suddiviso in due script paralleli (`CUDA_VISIBLE_DEVICES=0` e `CUDA_VISIBLE_DEVICES=1`) con `torch.distributed.run --standalone`.
-
-### 2.3 Hard-Negative Mining (DAgger) e ripristino del miglior checkpoint (`best_state`)
-- **Problema riscontrato nei primi test di mining:** concatenare l'intero buffer di *hard negatives* a ogni mini-batch faceva crescere la dimensione effettiva del batch (fino a rallentamenti di decine di secondi per epoca e rischio OOM), oltre a impostare valori fittizi di `slack` e `nu` che potevano degradare il `val_f1` verso `0.0000` nelle epoche finali. Inoltre, la valutazione Zero-Trust finale veniva eseguita sull'ultimo stato del modello anziché su quello con `best_val_f1`.
-- **Soluzione:**
-  - limitazione del buffer di *hard negatives* a un massimo di **512** campioni;
-  - *subsampling* controllato per batch (fino a `1/8` della dimensione del batch, minimo 4);
-  - salvataggio in memoria del `best_state` corrispondente al massimo `val_f1` e ripristino di tali pesi prima di `evaluate_zero_trust`.
-
-### 2.4 Correzione del device in `detector.py` e robustezza del CSV di sweep
-- In `detector.py`, l'input `x` viene esplicitamente allineato a `device` e `dtype` dei parametri del modello (`_p0 = next(model.parameters())`) e riportato su CPU per la valutazione/certificazione.
-- In `run_gpu_sweep.py`, la scrittura di `sweep_summary.csv` è stata resa robusta all'unione delle chiavi (`all_fields` con `extrasaction="ignore"`), evitando che un singolo run fallito (ad esempio per OOM) facesse fallire la serializzazione del riepilogo dei run completati.
+### Four-Stage Execution Flow
+1. **Constraint Feature Construction (`ConstraintFeatureBuilder`):** builds per-constraint input features from the QP instance $(P, G)$ and parameter-dependent vectors $(q(\theta), h(\theta))$.
+2. **Logit Prediction & Top-$K$ Beam Generation:** a neural detector (`resnet`, `transformer`, or `ssm`) outputs per-constraint logits, from which up to $K$ active-set candidates are ranked (`topk`, set to `8` in the current sweep).
+3. **Exact KKT Certification:** candidates are verified for primal feasibility, non-negativity of active dual multipliers, and KKT stationarity/complementarity within tight numerical tolerances.
+4. **Deterministic Fallback:** if a candidate passes KKT certification, it is returned with machine-precision optimality ($\sim 10^{-13}\text{–}10^{-11}$). Otherwise (`zt_fallback_rate`), control falls back to a reference exact solver, preserving safety and exactness.
 
 ---
 
-## 3. Storico dei Risultati Precedenti e Progressione delle Metriche
+## 2. Experimental Evolution & Systems Engineering (2× Tesla T4)
 
-Prima dello sweep completo a 31 run su 2× T4, le prove preliminari e le sonde di scala avevano già evidenziato alcune tendenze fondamentali:
+During the experimental campaign on **Kaggle (2× NVIDIA Tesla T4)**, several critical bottlenecks affecting **throughput**, **training stability**, and **result aggregation** were identified and resolved.
 
-- **Baseline iniziale su CPU:** tasso di fallback elevato (**88%–100%**), `Top-K hit rate` intorno all'**11.6%** e latenze `p50` nell'ordine di **5.0–10.0 ms**.
-- **Smoke test su GPU (`ResNet 1M`, $\kappa=20$, 10 epoche):** `zt_fallback_rate` sceso al **69.5%**, `zt_topk_hit_rate` salito al **30.5%**, latenza `p50` a **2.63 ms** e massima subottimalità KKT pari a **`2.37e-13`**.
-- **Run esteso su GPU (`ResNet 100K`, $\kappa=20$, 30 epoche):** `zt_topk_hit_rate` al **35.2%**, `zt_fallback_rate` al **64.8%** e latenza `p50` a **2.02 ms**.
-- **Sonda ad alta dimensionalità ($\kappa=5000$, $n=60$, orizzonte $320$, 256 QP certificati):** generazione del dataset in **6.6 s**, subottimalità KKT confermata su scala **`4.31e-12`** e latenza del solver di riferimento intorno a **45.8 ms**.
+### 2.1 From Disk Streaming to RAM Feature Caching (`FeatureDataset`)
+- **Initial bottleneck:** `FeatureDataset.__getitem__` read sharded samples from disk and recomputed constraint features via `ConstraintFeatureBuilder.build(...)` on every epoch using a single worker (`num_workers=0`), leaving GPUs underutilized and pushing epoch times to **25–40 seconds**.
+- **Fix:** preloaded `train` and `val` splits into **RAM** with a tensor cache file (`_feat_cache_<split>_<n>.pt`) and `pin_memory=True` when CUDA is available.
+- **Impact:** epoch durations on $\kappa=20$ and $\kappa=100$ dropped to **`0.6–3.0 s`** (up to $\sim 30\times$ faster than early slow phases), making multi-architecture and multi-scale sweeps practical.
+
+### 2.2 Mixed Precision (`fp16` + `GradScaler`) & Disjoint Dual-GPU Execution
+- **Tesla T4** GPUs do not natively accelerate `bf16` like newer architectures, so runs were configured with **`fp16`** autocasting and `torch.amp.GradScaler("cuda", enabled=...)` to keep gradient updates numerically stable.
+- To utilize both T4 GPUs concurrently without port collisions or resource contention, the sweep was split across two parallel scripts (`CUDA_VISIBLE_DEVICES=0` and `CUDA_VISIBLE_DEVICES=1`) invoked via `torch.distributed.run --standalone`.
+
+### 2.3 Hard-Negative Mining (DAgger) & Best-Checkpoint Restoration (`best_state`)
+- **Failure mode in early mining tests:** concatenating the entire hard-negative buffer onto every mini-batch inflated effective batch size (causing multi-second slowdowns per epoch and OOM risk), while assigning placeholder `slack` and `nu` values could push `val_f1` down toward `0.0000` in later epochs. In addition, final Zero-Trust evaluation ran on the last epoch weights rather than the best validation checkpoint.
+- **Fix:**
+  - capped the hard-negative buffer at **512** samples;
+  - subsampled at most `1/8` of the batch size (minimum `4`) per training step;
+  - tracked `best_state` in memory whenever `val_f1` improved and reloaded those weights prior to `evaluate_zero_trust`.
+
+### 2.4 Device Alignment in `detector.py` & Resilient Sweep CSV Writing
+- In `detector.py`, input tensor `x` is explicitly moved to the model's device and dtype (`_p0 = next(model.parameters())`) and brought back to CPU for evaluation/certification.
+- In `run_gpu_sweep.py`, `sweep_summary.csv` writing was updated to take the union of keys (`all_fields` with `extrasaction="ignore"`), preventing a single failed run (e.g., due to OOM) from crashing summary serialization for completed runs.
 
 ---
 
-## 4. Sweep H8 (Scaling Laws): Analisi dei 29 Run Completati
+## 3. Prior Results Trajectory & Baseline Progression
 
-Lo sweep **H8** è stato progettato per studiare la scalabilità del rilevatore attivo lungo quattro dimensioni:
-1. **Numero di vincoli ($\kappa$):** `20`, `100`, `500`, `2000`, `5000`
-2. **Architettura:** `resnet`, `transformer`, `ssm`
-3. **Scala dei parametri:** `100K`, `1M`, `10M`
-4. **Dimensione del dataset:** `2048`, `8192`, `16384` (ridotta a `4096` per $\kappa=5000$)
+Before the multi-scale 2× T4 sweep, preliminary runs and high-dimensional probes established key reference points:
 
-Su **31 run pianificati**, **29 run sono stati completati** e salvati con `summary.csv`. I restanti 2 run su $\kappa=5000$ non sono stati completati perché `xxl-k5000-resnet-10M-n4096` ha incontrato un errore **CUDA Out of Memory** (`Tried to allocate 978.00 MiB`) e lo script di GPU1 (`set -e`) si è arrestato prima di avviare `xxl-k5000-transformer-10M-n4096`.
+- **Initial CPU baseline:** high fallback rate (**88%–100%**), `Top-K hit rate` around **11.6%**, and `p50` latencies around **5.0–10.0 ms**.
+- **GPU smoke test (`ResNet 1M`, $\kappa=20$, 10 epochs):** `zt_fallback_rate` dropped to **69.5%**, `zt_topk_hit_rate` rose to **30.5%**, `p50` latency reached **2.63 ms**, and max KKT suboptimality was **`2.37e-13`**.
+- **Extended GPU run (`ResNet 100K`, $\kappa=20$, 30 epochs):** `zt_topk_hit_rate` reached **35.2%**, `zt_fallback_rate` was **64.8%**, and `p50` latency was **2.02 ms**.
+- **High-scale probe ($\kappa=5000$, $n=60$, horizon $320$, 256 certified QPs):** dataset generation took **6.6 s**, KKT certification held at **`4.31e-12`** suboptimality, and reference solver latency was around **45.8 ms**.
 
-### 4.1 Tabella completa dei 29 run completati
+---
+
+## 4. H8 Scaling Laws Sweep: Analysis of the 29 Completed Runs
+
+The **H8** sweep evaluates active-set detection across four axes:
+1. **Constraint count ($\kappa$):** `20`, `100`, `500`, `2000`, `5000`
+2. **Architecture:** `resnet`, `transformer`, `ssm`
+3. **Parameter scale:** `100K`, `1M`, `10M`
+4. **Dataset size:** `2048`, `8192`, `16384` (reduced to `4096` for $\kappa=5000$)
+
+Out of **31 planned runs**, **29 runs completed** and wrote `summary.csv`. The remaining 2 runs at $\kappa=5000$ did not finish because `xxl-k5000-resnet-10M-n4096` hit a **CUDA Out of Memory** error (`Tried to allocate 978.00 MiB`), and GPU1's script (`set -e`) exited before launching `xxl-k5000-transformer-10M-n4096`.
+
+### 4.1 Full Summary Table of the 29 Completed Runs
 
 | `run_id` | $\kappa$ | Arch | Scale | `best_f1` | `top1` | `topk` | `fallb` | `p50ms` | `subopt` |
 | :--- | :---: | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
@@ -109,31 +109,31 @@ Su **31 run pianificati**, **29 run sono stati completati** e salvati con `summa
 | `xl-k2000-transformer-10M-n8192` | 2000 | `transformer` | `10M` | 0.258 | 0.000 | 0.000 | 1.000 | 11.13 | `8.68e-12` |
 | `xxl-k5000-resnet-1M-n4096` | 5000 | `resnet` | `1M` | 0.399 | 0.000 | 0.000 | 1.000 | 41.07 | `4.31e-12` |
 
-### 4.2 Principali evidenze scientifiche dai 29 run
+### 4.2 Key Takeaways Across the 29 Runs
 
-1. **Superiorità sistematica di `resnet` su `transformer` e `ssm`:**
-   - A parità di $\kappa$ e scala dei parametri, `resnet` ottiene costantemente il `best_f1` più alto (es. a $\kappa=20$ con `1M` e `n=16384`: `0.620` per `resnet` contro `0.454` per `transformer` e `0.433` per `ssm`; a $\kappa=500$ con `1M`: `0.426` per `resnet` contro `0.303` per `transformer` e `0.290` per `ssm`; a $\kappa=2000$ con `1M`: `0.405` per `resnet` contro `0.269` per `transformer`).
-   - È anche la sola architettura a raggiungere `zt_topk_hit_rate > 0` a $\kappa=100$ (`0.016`, `fallb = 0.984` contro `1.000` di `transformer` e `ssm`), mentre a $\kappa=20$ (`1M`) raggiunge `topk = 0.250` e `top1 = 0.090` (`fallb = 0.750`).
-   - Sul piano della latenza mediana (`zt_latency_ms_p50`), `resnet` è più veloce di `ssm` in tutti i regimi (es. a $\kappa=500$, `1M`: `4.35 ms` vs `21.62 ms`; `10M`: `6.22 ms` vs `39.64 ms`) e generalmente più rapido o competitivo rispetto a `transformer`.
+1. **Consistent advantage of `resnet` over `transformer` and `ssm`:**
+   - Across matching $\kappa$ and scale settings, `resnet` achieves the highest `best_f1` (e.g., at $\kappa=20$, `1M`, `n=16384`: `0.620` for `resnet` vs. `0.454` for `transformer` and `0.433` for `ssm`; at $\kappa=500$, `1M`: `0.426` vs. `0.303` and `0.290`; at $\kappa=2000$, `1M`: `0.405` vs. `0.269`).
+   - It is also the only architecture achieving `zt_topk_hit_rate > 0` at $\kappa=100$ (`0.016`, `fallb = 0.984` vs. `1.000` for `transformer` and `ssm`), while reaching `topk = 0.250` and `top1 = 0.090` (`fallb = 0.750`) at $\kappa=20$ (`1M`).
+   - In median latency (`zt_latency_ms_p50`), `resnet` outperforms `ssm` across every tested regime (e.g., at $\kappa=500$, `1M`: `4.35 ms` vs. `21.62 ms`; `10M`: `6.22 ms` vs. `39.64 ms`) and stays faster than or competitive with `transformer`.
 
-2. **Divergenza tra `best_f1` per-vincolo e `zt_topk_hit_rate` combinatorio all'aumentare di $\kappa$:**
-   - Il `best_f1` calcolato sui singoli vincoli degrada in modo relativamente dolce all'aumentare di $\kappa$: su `resnet` (`1M`) passa da `0.620` ($\kappa=20$) a `0.506` ($\kappa=100$), `0.426` ($\kappa=500$), `0.405` ($\kappa=2000$) e `0.399` ($\kappa=5000$).
-   - Al contrario, la probabilità di indovinare l'**intero insieme attivo esatto** entro i primi `topk=8` candidati certificabili crolla rapidamente: `0.250` a $\kappa=20$, `0.016` a $\kappa=100$ e `0.000` per $\kappa \in \{500, 2000, 5000\}$.
-   - **Implicazione metodologica:** un punteggio $F_1$ a livello di singolo vincolo intorno a `0.40–0.62` **non** implica automaticamente un elevato tasso di *hit* combinatorio esatto quando il numero di vincoli $\kappa$ cresce e il fascio `topk` è stretto (`topk=8`). Senza certificazione KKT, un sistema basato su predizione neurale pura rischierebbe errori combinatori non rilevati; con la certificazione Zero-Trust, la subottimalità certificata resta contenuta tra `2.37e-13` e `8.68e-12` su tutti i 29 run.
+2. **Gap between per-constraint `best_f1` and combinatorial `zt_topk_hit_rate` as $\kappa$ grows:**
+   - Per-constraint `best_f1` degrades gradually as $\kappa$ increases: for `resnet` (`1M`), it moves from `0.620` ($\kappa=20$) to `0.506` ($\kappa=100$), `0.426` ($\kappa=500$), `0.405` ($\kappa=2000$), and `0.399` ($\kappa=5000$).
+   - By contrast, hitting the **exact full active set** within `topk=8` certifiable candidates drops sharply: `0.250` at $\kappa=20$, `0.016` at $\kappa=100$, and `0.000` for $\kappa \in \{500, 2000, 5000\}$.
+   - **Methodological takeaway:** a per-constraint $F_1$ of `0.40–0.62` does not translate into high exact combinatorial hit rates at large $\kappa$ under a narrow beam (`topk=8`). Without KKT certification, unverified neural predictions would suffer undetected active-set mismatches; with Zero-Trust certification, maximum suboptimality stays between `2.37e-13` and `8.68e-12` across all 29 runs.
 
-3. **Saturazione rispetto alla dimensione del dataset (`2048`, `8192`, `16384`) e alla scala (`100K`, `1M`, `10M`) nei regimi testati:**
-   - Su `tiny-k20-resnet-1M` e `medium-k100-resnet-1M`, variando la dimensione del dataset da `2048` a `8192` e `16384`, `best_f1`, `top1`, `topk` e `fallb` rimangono praticamente invariati (`0.620` / `topk=0.250` / `fallb=0.750` a $\kappa=20$; `0.506` / `topk=0.016` / `fallb=0.984` a $\kappa=100$).
-   - Anche il passaggio da `100K` a `1M` e `10M` mostra miglioramenti marginali o plateau a parità di epoche e iperparametri, mentre aumenta la latenza `p50` al crescere di $\kappa$ e della dimensione del modello (raggiungendo `41.07 ms` su `xxl-k5000-resnet-1M-n4096`).
+3. **Plateau across dataset sizes (`2048`, `8192`, `16384`) and model scales (`100K`, `1M`, `10M`) in the tested setup:**
+   - On `tiny-k20-resnet-1M` and `medium-k100-resnet-1M`, varying dataset size across `2048`, `8192`, and `16384` yields virtually identical metrics (`0.620` / `topk=0.250` / `fallb=0.750` at $\kappa=20$; `0.506` / `topk=0.016` / `fallb=0.984` at $\kappa=100$).
+   - Scaling from `100K` to `1M` and `10M` shows only minor changes or plateaus under fixed training schedules, while median inference latency increases with $\kappa$ and model size (up to `41.07 ms` on `xxl-k5000-resnet-1M-n4096`).
 
 ---
 
-## 5. Artefatti Generati, Limiti Noti e Prossimi Passi
+## 5. Generated Artifacts, Known Limitations & Next Steps
 
-### Artefatti e stato della pipeline di aggregazione
-- Durante l'aggregazione finale (`experiments/h8_scaling_laws.py`), sono stati generati `results/data/h8_scaling_samples.csv` e `results/tables/h8_scaling_summary.tex`, e l'archivio `/kaggle/working/h8_kaggle_results.tar.gz` è stato creato.
-- La generazione delle figure in `scripts/make_figures.py` ha sollevato `KeyError: 'osqp_p50_ms'` perché la chiave `osqp_p50_ms` non era presente nei record aggregati in quel passaggio.
+### Artifacts & Aggregation Status
+- Running `experiments/h8_scaling_laws.py` produced `results/data/h8_scaling_samples.csv` and `results/tables/h8_scaling_summary.tex`, and `/kaggle/working/h8_kaggle_results.tar.gz` was packaged.
+- Figure generation in `scripts/make_figures.py` exited with `KeyError: 'osqp_p50_ms'` because `osqp_p50_ms` was absent from the aggregated rows in that step.
 
-### Limiti noti e direzioni di lavoro successive
-1. **Completamento dei due run a $\kappa=5000$ con scala `10M`:** rilanciare `xxl-k5000-resnet-10M-n4096` e `xxl-k5000-transformer-10M-n4096` con `batch-size` ridotto (es. `16`) per evitare l'OOM su Tesla T4.
-2. **Allineamento di `make_figures.py` e metriche di confronto con i solver:** gestire in modo difensivo la chiave `osqp_p50_ms` (o popolare le metriche di latenza dei solver di riferimento) così da generare senza errori `h8_scaling_laws.png` e le tabelle comparative complete.
-3. **Analisi del fascio Top-$K$ e del regime in anello chiuso (*closed-loop*):** valutare l'effetto di valori di `topk` più ampi (es. `16`, `32`, `64`) ai $\kappa$ più elevati e confrontare i risultati su campioni i.i.d. con traiettorie MPC consecutive in cui la persistenza dell'insieme attivo tra passi temporali contigui può ridurre ulteriormente il *fallback rate*.
+### Known Limitations & Follow-Up Work
+1. **Complete the two remaining $\kappa=5000$, `10M` runs:** re-run `xxl-k5000-resnet-10M-n4096` and `xxl-k5000-transformer-10M-n4096` with a smaller `batch-size` (e.g., `16`) to stay within Tesla T4 VRAM.
+2. **Fix `make_figures.py` key handling & solver benchmark fields:** guard missing `osqp_p50_ms` keys (or populate reference solver latency metrics) so `h8_scaling_laws.png` and comparative tables render cleanly.
+3. **Wider Top-$K$ beams & closed-loop MPC persistence:** test larger `topk` values (`16`, `32`, `64`) at higher $\kappa$ and evaluate on sequential closed-loop MPC trajectories where active-set persistence across consecutive steps can lower fallback rates.
